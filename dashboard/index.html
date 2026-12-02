@@ -202,6 +202,21 @@ td.num{font-family:var(--font-mono);text-align:right;}
 .rd-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-left:auto;}
 .rd-tools .small-muted{font-size:11.5px;white-space:nowrap;}
 @media (max-width:760px){.rd-trow{align-items:stretch}.rd-dl2,.rd-tools{width:100%;margin-left:0}.rd-dl2 select,.rd-dl2 .btn,.rd-tools .btn{flex:1 1 100%}}
+
+/* ---- Deep filters + Top Offender per Distributor (All Submissions) ---- */
+.sub-deep{display:flex;flex-direction:column;gap:14px;}
+.sub-deep-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;}
+.sub-deep-head b{font-size:13.5px;}
+.sub-deep-head span{font-size:11.5px;color:var(--ink-faint);}
+.sub-deep-head .btn{margin-left:auto;}
+.sub-deep-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;}
+.sub-deep-pair{display:flex;gap:6px;align-items:center;}
+.sub-deep-pair input{min-width:0;}
+.sub-top{display:grid;grid-template-columns:minmax(260px,2fr) repeat(3,minmax(150px,1fr));gap:12px;padding:12px 14px;border:1px dashed var(--edge);border-radius:12px;background:var(--panel-2);}
+.sub-top.on{border-style:solid;border-color:var(--ink);background:var(--panel);box-shadow:0 0 0 3px var(--accent-soft);}
+.sub-top-hint{grid-column:1 / -1;font-size:12px;color:var(--ink-soft);line-height:1.5;}
+.rank-badge{display:inline-flex;align-items:center;justify-content:center;min-width:32px;padding:2px 8px;border-radius:100px;background:var(--ink);color:#fff;font-weight:700;font-size:12px;}
+@media (max-width:760px){.sub-top{grid-template-columns:1fr;}}
 @media (max-width:560px){.rd-dl,.rd-dl-row select,.rd-dl-row .btn{width:100%;}.topbar .status-chip{flex-wrap:wrap;}.sub-filters{grid-template-columns:1fr;}.sub-dl-row .field{flex:1;min-width:140px;}.sub-dl-btn,.sub-export .btn{width:100%;justify-content:center;}}
 /* ===== Analytics (v29) ===== */
 .an-hero{--o:#FF4D73;--n:#6C95FF;--u:#F0A93E;--m:#2FD08D;display:grid;grid-template-columns:minmax(0,1.25fr) auto minmax(0,1.5fr);gap:28px 36px;align-items:center;background:#12131A;color:#fff;border-radius:16px;padding:28px 32px;margin-bottom:16px;position:relative;overflow:hidden;}
@@ -318,7 +333,7 @@ td.num{font-family:var(--font-mono);text-align:right;}
 // Bump this on every delivered file so the running app itself shows which
 // build is loaded — matches the same badge pattern in Rate Ledger, so a
 // screenshot of either app always confirms which version is actually open.
-const APP_VERSION = 'v42';
+const APP_VERSION = 'v46';
 /* ==================== SUPABASE BACKEND ====================
    Same action names the app has always used (login / submit / mydata / syncdata …) — each one is
    now a single fast call to a Postgres function (rl_*) on Supabase. Photos go straight to Supabase
@@ -1695,6 +1710,27 @@ async function renderSubmissions(){
         <div class="field sub-search"><label>Search bills</label><input type="search" id="subSearch" value="${esc(window.__subQ||'')}" placeholder="Retailer, distributor, bill no, product, auditor, date…"></div>
       </div>
     </section>
+    <section class="sub-card sub-deep">
+      <div class="sub-deep-head"><b>Deep filters</b><span>narrow down Overcharge / Undercharge lines — applies to the table, the Excel report and the invoice ZIP</span><button class="btn small" id="subDeepReset">Reset deep filters</button></div>
+      <div class="sub-deep-grid">
+        <div class="field"><label>Variance % (up / down)</label><div class="sub-deep-pair"><input type="number" min="0" step="0.1" id="subDpMin" placeholder="from" value="${window.__subDeep&&window.__subDeep.pctMin!=null?window.__subDeep.pctMin:''}"><input type="number" min="0" step="0.1" id="subDpMax" placeholder="to" value="${window.__subDeep&&window.__subDeep.pctMax!=null?window.__subDeep.pctMax:''}"></div></div>
+        <div class="field"><label>Rate difference (₹ per kg up / down)</label><div class="sub-deep-pair"><input type="number" min="0" step="0.5" id="subDDiff" placeholder="from ₹" value="${window.__subDeep&&window.__subDeep.diffMin!=null?window.__subDeep.diffMin:''}"><input type="number" min="0" step="0.5" id="subDDiffMax" placeholder="to ₹" value="${window.__subDeep&&window.__subDeep.diffMax!=null?window.__subDeep.diffMax:''}"></div></div>
+        <div class="field"><label>Line amount at least (₹)</label><input type="number" min="0" step="1" id="subDAmt" placeholder="e.g. 500" value="${window.__subDeep&&window.__subDeep.amtMin!=null?window.__subDeep.amtMin:''}"></div>
+        <div class="field"><label>Product</label><select id="subDProduct"><option value="">All products</option></select></div>
+        <div class="field"><label>Location</label><select id="subDLocation"><option value="">All locations</option></select></div>
+        <div class="field"><label>Repeat offenders — bills at least</label><input type="number" min="1" step="1" id="subDMinBills" placeholder="e.g. 3 bills" value="${window.__subDeep&&window.__subDeep.minBills!=null?window.__subDeep.minBills:''}"></div>
+      </div>
+      <div class="sub-top ${window.__subTopMode?'on':''}" id="subTopBox">
+        <div class="field"><label>Highest bills per distributor</label><select id="subTopMode">
+          <option value="" ${!window.__subTopMode?'selected':''}>Off — show all lines</option>
+          <option value="over" ${window.__subTopMode==='over'?'selected':''}>Highest OVERCHARGE bills of each distributor</option>
+          <option value="under" ${window.__subTopMode==='under'?'selected':''}>Highest UNDERCHARGE bills of each distributor</option></select></div>
+        <div class="field"><label>Bills per distributor</label><select id="subTopPer">${[[1,'Highest 1 bill (unique)'],[2,'Top 2 bills'],[3,'Top 3 bills'],[5,'Top 5 bills (max)']].map(([n,l])=>`<option value="${n}" ${Number(window.__subTopPer||1)===n?'selected':''}>${l}</option>`).join('')}</select></div>
+        <div class="field"><label>Rank by</label><select id="subTopMetric"><option value="pct" ${(window.__subTopMetric||'pct')==='pct'?'selected':''}>Variance % (highest first)</option><option value="diff" ${window.__subTopMetric==='diff'?'selected':''}>₹ per kg above company rate (highest first)</option><option value="amt" ${window.__subTopMetric==='amt'?'selected':''}>Bill total amount ₹ (highest first)</option></select></div>
+        <div class="field"><label>Show</label><select id="subTopN">${[0,10,25,50,100].map(n=>`<option value="${n}" ${Number(window.__subTopN||0)===n?'selected':''}>${n?('Top '+n+' distributors'):'All distributors'}</option>`).join('')}</select></div>
+        <div class="sub-top-hint">Shows only each distributor's highest bill(s) in the selected period — 1, 2, 3 or 5 bills per distributor, ranked by variance % (or by ₹ per kg / bill amount — your choice in Rank by). The table, the <b>notice report (Excel)</b> and the <b>invoice ZIP</b> all follow this selection, with invoices numbered in rank order.</div>
+      </div>
+    </section>
     <section class="sub-card sub-actions">
       <div class="sub-dl">
         <div class="sub-dl-title">Download invoices <span>ZIP · follows your date range, auditor and status filters</span></div>
@@ -1714,6 +1750,7 @@ async function renderSubmissions(){
     <div id="subAnalyticsStrip"></div>
     <div id="subContent">${ultimateLoaderHtml('subLoader')}</div>
   `;
+  subWireDeep_();
   { let t=null; $('#subSearch').addEventListener('input', e=>{ clearTimeout(t); const v=e.target.value; t=setTimeout(()=>{ window.__subQ = v; applySubmissionFilters(); }, 250); }); }
   wireDateRangeBar('sub', ()=>{
     window.__subFrom = $('#subFrom').value; window.__subTo = $('#subTo').value;
@@ -1743,7 +1780,8 @@ async function applyRangeToSubmissions(isInitialLoad){
 function paintSubmissions(rows, isStale){
   window.__subRows = rows;
   $('#subExport').disabled = !rows.length;
-  $('#subExport').onclick = ()=>exportProExcel(window.__subFilteredRows||rows, 'All_Submissions', 'All Submissions');
+  $('#subExport').onclick = ()=>subExportClick_(rows);
+  subFillDeepOptions_(rows);
   const staleBanner = isStale ? `<div class="stale-banner"><span class="spin"></span> Refreshing in the background…</div>` : '';
   $('#subContent').innerHTML = staleBanner + '<div id="subInner"></div>';
   // Populate the Auditor/Verifier dropdowns from whatever names actually
@@ -1755,8 +1793,192 @@ function paintSubmissions(rows, isStale){
   $('#subVerifierFilter').innerHTML = `<option value="">All (${verifiers.length})</option>` + verifiers.map(v=>`<option value="${esc(v)}" ${window.__subVerifier===v?'selected':''}>${esc(v)}</option>`).join('');
   $('#subAuditorFilter').addEventListener('change', e=>{ window.__subAuditor = e.target.value; applySubmissionFilters(); });
   $('#subVerifierFilter').addEventListener('change', e=>{ window.__subVerifier = e.target.value; applySubmissionFilters(); });
-  $('#subStatusFilter').addEventListener('change', e=>{ window.__subStatus = e.target.value; applySubmissionFilters(); });
+  $('#subStatusFilter').addEventListener('change', e=>{
+    window.__subStatus = e.target.value;
+    if(window.__subTopMode){ window.__subTopMode = (window.__subStatus==='over' || window.__subStatus==='under') ? window.__subStatus : ''; const tm=$('#subTopMode'); if(tm) tm.value = window.__subTopMode; }
+    applySubmissionFilters(); });
   applySubmissionFilters();
+}
+
+/* ================= Deep filters + Top Offender per Distributor ================= */
+window.__subDeep = window.__subDeep || {};
+function subDbKey_(r){ return String(r.DBCode||'') + '|' + String(r.DBName||''); }
+function subLineAmt_(r){ return r.Status==='over' ? (Number(r.OverchargeAmt)||0) : (r.Status==='under' ? (Number(r.UnderchargeAmt)||0) : (Number(r.NegligibleAmt)||0)); }
+function subAbsDiff_(r){ let n = Number(r.DiffPerKg); if(r.DiffPerKg==null || r.DiffPerKg==='' || isNaN(n)){ n = (Number(r.InvoiceRate)||0) - (Number(r.CompanyRate)||0); } return Math.abs(n); }
+function subAbsPct_(r){ const n = Number(r.VariancePct); return (r.VariancePct==null || r.VariancePct==='' || isNaN(n)) ? null : Math.abs(n); }
+function subApplyDeep_(rows){
+  const d = window.__subDeep || {};
+  if(d.pctMin!=null || d.pctMax!=null) rows = rows.filter(r=>{ const p = subAbsPct_(r); return p!=null && (d.pctMin==null || p>=d.pctMin) && (d.pctMax==null || p<=d.pctMax); });
+  if(d.diffMin!=null || d.diffMax!=null) rows = rows.filter(r=>(r.Status==='over' || r.Status==='under') && (d.diffMin==null || subAbsDiff_(r) >= d.diffMin) && (d.diffMax==null || subAbsDiff_(r) <= d.diffMax));
+  if(d.amtMin!=null) rows = rows.filter(r=>subLineAmt_(r) >= d.amtMin);
+  if(d.product) rows = rows.filter(r=>r.ProductName===d.product);
+  if(d.location) rows = rows.filter(r=>r.Location===d.location);
+  if(d.minBills!=null && d.minBills>1){
+    const st = window.__subTopMode || window.__subStatus || 'over';
+    const per = new Map();
+    rows.forEach(r=>{ if(r.Status!==st) return; const k = subDbKey_(r); if(!per.has(k)) per.set(k,new Set()); per.get(k).add(r.BillUID); });
+    rows = rows.filter(r=>{ const b = per.get(subDbKey_(r)); return b && b.size >= d.minBills; });
+  }
+  return rows;
+}
+// Highest bills of each distributor: per distributor the 1 / 2 / 3 / 5 highest bills (one row per bill, represented by its worst line),
+// distributors ranked by their own highest bill. Bill score = its worst line % (or its total ₹ when ranking by amount).
+function subSelectTop_(rows, status, metric, topN, per){
+  per = Math.max(1, Number(per)||1);
+  const pool = rows.filter(r=>r.Status===status);
+  const bills = new Map();
+  pool.forEach(r=>{
+    const p = subAbsPct_(r) || 0, a = subLineAmt_(r), d = subAbsDiff_(r);
+    const b = bills.get(r.BillUID) || { rep:null, amt:0, lines:0, pct:0, diff:0, k:subDbKey_(r) };
+    b.amt += a; b.lines++; b.pct = Math.max(b.pct, p); b.diff = Math.max(b.diff, d);
+    const lineKey = x => metric==='amt' ? subLineAmt_(x) : (metric==='pct' ? (subAbsPct_(x)||0) : subAbsDiff_(x));
+    if(!b.rep || lineKey(r) > lineKey(b.rep)) b.rep = r;
+    bills.set(r.BillUID, b);
+  });
+  const score = b => metric==='amt' ? [b.amt, b.diff] : (metric==='pct' ? [b.pct, b.diff] : [b.diff, b.pct]);
+  const better = (x,y)=>{ const u=score(x), v=score(y); return u[0]!==v[0] ? u[0]>v[0] : u[1]>v[1]; };
+  const dbs = new Map();
+  bills.forEach(b=>{ const g = dbs.get(b.k) || { bills:[], amt:0, lines:0 }; g.bills.push(b); g.amt += b.amt; g.lines += b.lines; dbs.set(b.k, g); });
+  let list = [...dbs.values()];
+  list.forEach(g=>g.bills.sort((x,y)=> better(x,y) ? -1 : (better(y,x) ? 1 : 0)));
+  list.sort((x,y)=> better(x.bills[0],y.bills[0]) ? -1 : (better(y.bills[0],x.bills[0]) ? 1 : String(x.bills[0].rep.DBName||'').localeCompare(String(y.bills[0].rep.DBName||''))));
+  if(topN>0) list = list.slice(0, topN);
+  const out = [];
+  list.forEach((g,i)=>{ const chosen = g.bills.slice(0, per);
+    chosen.forEach((b,j)=> out.push(Object.assign({}, b.rep, { _rank:i+1, _n:j+1, _of:chosen.length, _dbBills:g.bills.length, _dbAmt:g.amt, _dbLines:g.lines, _billAmt:b.amt, _billLines:b.lines }))); });
+  return out;
+}
+function subDeepSummary_(){
+  const d = window.__subDeep||{}, out = [];
+  if(d.pctMin!=null || d.pctMax!=null) out.push(`Variance ${d.pctMin!=null?d.pctMin:0}% to ${d.pctMax!=null?d.pctMax+'%':'any'}`);
+  if(d.diffMin!=null || d.diffMax!=null) out.push(`Rate difference ₹${d.diffMin!=null?d.diffMin:0} to ${d.diffMax!=null?'₹'+d.diffMax:'any'} per kg`);
+  if(d.amtMin!=null) out.push(`Line amount ≥ ₹${d.amtMin}`);
+  if(d.product) out.push(`Product: ${d.product}`);
+  if(d.location) out.push(`Location: ${d.location}`);
+  if(d.minBills!=null && d.minBills>1) out.push(`Distributor has ≥ ${d.minBills} bills`);
+  return out;
+}
+function subFillDeepOptions_(rows){
+  const fill = (id, vals, cur, all)=>{ const el = $(id); if(!el) return; const list = [...new Set(vals.filter(Boolean))].sort((a,b)=>String(a).localeCompare(String(b)));
+    if(cur && !list.includes(cur)) list.unshift(cur);
+    el.innerHTML = `<option value="">${all}</option>` + list.map(v=>`<option value="${esc(v)}" ${cur===v?'selected':''}>${esc(v)}</option>`).join(''); };
+  fill('#subDProduct', rows.map(r=>r.ProductName), (window.__subDeep||{}).product, 'All products');
+  fill('#subDLocation', rows.map(r=>r.Location), (window.__subDeep||{}).location, 'All locations');
+}
+function subWireDeep_(){
+  const num = id => { const v = $(id).value.trim(); const n = Number(v); return (v==='' || isNaN(n) || n<0) ? null : n; };
+  const read = ()=>{
+    window.__subDeep = { pctMin:num('#subDpMin'), pctMax:num('#subDpMax'), diffMin:num('#subDDiff'), diffMax:num('#subDDiffMax'), amtMin:num('#subDAmt'), minBills:num('#subDMinBills'),
+      product:$('#subDProduct').value, location:$('#subDLocation').value };
+    applySubmissionFilters();
+  };
+  let t = null; const slow = ()=>{ clearTimeout(t); t = setTimeout(read, 300); };
+  ['#subDpMin','#subDpMax','#subDDiff','#subDDiffMax','#subDAmt','#subDMinBills'].forEach(id=>$(id).addEventListener('input', slow));
+  ['#subDProduct','#subDLocation'].forEach(id=>$(id).addEventListener('change', read));
+  $('#subDeepReset').addEventListener('click', ()=>{
+    window.__subDeep = {};
+    ['#subDpMin','#subDpMax','#subDDiff','#subDDiffMax','#subDAmt','#subDMinBills'].forEach(id=>{ $(id).value=''; });
+    $('#subDProduct').value=''; $('#subDLocation').value='';
+    applySubmissionFilters();
+  });
+  $('#subTopMode').addEventListener('change', e=>{
+    window.__subTopMode = e.target.value;
+    if(window.__subTopMode){ window.__subStatus = window.__subTopMode; const st=$('#subStatusFilter'); if(st) st.value = window.__subStatus; }   // status filter follows the chosen mode
+    applySubmissionFilters();
+  });
+  $('#subTopMetric').addEventListener('change', e=>{ window.__subTopMetric = e.target.value; applySubmissionFilters(); });
+  $('#subTopPer').addEventListener('change', e=>{ window.__subTopPer = Number(e.target.value)||1; applySubmissionFilters(); });
+  $('#subTopN').addEventListener('change', e=>{ window.__subTopN = Number(e.target.value)||0; applySubmissionFilters(); });
+}
+function subExportClick_(rows){
+  if(window.__subTopMode) return exportNoticeExcel();
+  return exportProExcel(window.__subFilteredRows||rows, 'All_Submissions', 'All Submissions');
+}
+
+/* Ready-to-send notice report: one ranked row per distributor + the full lines of those bills. */
+async function exportNoticeExcel(){
+  const top = window.__subTopRows || [], mode = window.__subTopMode;
+  if(!top.length || !mode){ toast('Nothing to export', 'err'); return; }
+  const isOver = mode==='over';
+  const INK='FF1E2438', WHITE='FFFFFFFF', SOFT = isOver ? 'FFF3DEDA' : 'FFF1E4C6', STRONG = isOver ? 'FFB23A2E' : 'FF9C6B12';
+  const word = isOver ? 'OVERCHARGE' : 'UNDERCHARGE';
+  const mt = window.__subTopMetric||'pct', metric = mt==='amt' ? 'Bill total amount (₹)' : (mt==='pct' ? 'Variance %' : '₹ per kg above company rate');
+  const wb = new ExcelJS.Workbook(); wb.creator = 'Rate Audit'; wb.created = new Date();
+  const ws = wb.addWorksheet(isOver ? 'Highest Overcharge' : 'Highest Undercharge', {views:[{state:'frozen', ySplit:5, xSplit:4}]});
+  const cols = [
+    {h:'Rank', w:7, f:r=>r._rank}, {h:'Bill', w:8, f:r=>`${r._n} of ${r._of}`}, {h:'DB Code', w:11, f:r=>r.DBCode}, {h:'DB Name', w:28, f:r=>r.DBName},
+    {h:'Location', w:14, f:r=>r.Location}, {h:'SO Name', w:16, f:r=>r.SOName}, {h:'ASM Name', w:16, f:r=>r.ASMName}, {h:'RSM Name', w:16, f:r=>r.RSMName},
+    {h:'Retailer / Outlet', w:26, f:r=>r.Retailer}, {h:'Bill No', w:14, f:r=>r.BillNo}, {h:'Bill Date', w:12, f:r=>normalizeDMYDisplay(r.BillDate)},
+    {h:'Product', w:34, f:r=>r.ProductName},
+    {h:'Company Rate (₹/kg)', w:14, f:r=>Number(r.CompanyRate)||null, n:'#,##0.00'}, {h:'Invoice Rate (₹/kg)', w:14, f:r=>Number(r.InvoiceRate)||null, n:'#,##0.00'},
+    {h:'Diff (₹/kg)', w:11, f:r=>(r.DiffPerKg!=null&&r.DiffPerKg!=='')?Number(r.DiffPerKg):null, n:'+#,##0.00;-#,##0.00', hot:true},
+    {h:'Variance %', w:11, f:r=>{ const p=Number(r.VariancePct); return isNaN(p)?null:p/100; }, n:'+0.0%;-0.0%', hot:true},
+    {h:(isOver?'Overcharge':'Undercharge')+' on this line (₹)', w:18, f:r=>subLineAmt_(r), n:'#,##0.00', hot:true},
+    {h:'Lines in this bill', w:11, f:r=>r._billLines}, {h:'Bill total (₹)', w:13, f:r=>r._billAmt, n:'#,##0.00'},
+    {h:'Distributor: bills', w:12, f:r=>r._dbBills}, {h:'Distributor: total (₹)', w:15, f:r=>r._dbAmt, n:'#,##0.00'},
+    {h:'Collected By', w:20, f:r=>r.AuditorName}, {h:'Verified By', w:20, f:r=>r.VerifiedBy}, {h:'Submission Date', w:14, f:r=>normalizeDMYDisplay(r.SubmissionDate)},
+    {h:'Bill Copy', w:14, f:r=>r.BillCopyURL ? {text:'View photo', hyperlink:photoViewUrl(r.BillCopyURL)} : 'Not attached', link:true }
+  ];
+  ws.columns = cols.map(c=>({width:c.w}));
+  ws.mergeCells(1,1,1,cols.length);
+  const t = ws.getCell(1,1); t.value = `RATE AUDIT — HIGHEST ${word} BILLS PER DISTRIBUTOR`;
+  t.font = {name:'Calibri', size:14, bold:true, color:{argb:WHITE}}; t.fill = {type:'pattern', pattern:'solid', fgColor:{argb:INK}}; ws.getRow(1).height = 26;
+  const range = (window.__subFrom||window.__subTo) ? `${isoToDMYSafe(window.__subFrom)||'…'} to ${isoToDMYSafe(window.__subTo)||'…'}` : 'All time';
+  const basis = window.__subDateBasis==='bill' ? 'Bill Date' : 'Submission Date';
+  ws.mergeCells(2,1,2,cols.length);
+  ws.getCell(2,1).value = `Period: ${range} (${basis})  ·  ${new Set(top.map(r=>r._rank)).size} distributor${new Set(top.map(r=>r._rank)).size===1?'':'s'}  ·  ${top.length} bill${top.length===1?'':'s'} (${Number(window.__subTopPer||1)===1?'highest 1 per distributor':'top '+window.__subTopPer+' per distributor'})  ·  ranked by ${metric}  ·  Generated ${formatISTDateTime(new Date())} IST`;
+  ws.getCell(2,1).font = {name:'Calibri', size:10, italic:true, color:{argb:'FF6B6E76'}};
+  const extra = subDeepSummary_(); if(window.__subAuditor) extra.push('Auditor: '+window.__subAuditor); if(window.__subVerifier) extra.push('Verifier: '+window.__subVerifier);
+  ws.mergeCells(3,1,3,cols.length);
+  ws.getCell(3,1).value = extra.length ? 'Filters: ' + extra.join('  ·  ') : 'Filters: none (all lines in the period)';
+  ws.getCell(3,1).font = {name:'Calibri', size:10, italic:true, color:{argb:'FF6B6E76'}};
+  const hr = ws.getRow(5);
+  cols.forEach((c,i)=>{ hr.getCell(i+1).value = c.h; });
+  hr.eachCell(cell=>{ cell.font={name:'Calibri',size:10,bold:true,color:{argb:WHITE}}; cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:INK}}; cell.alignment={vertical:'middle',wrapText:true}; });
+  hr.height = 32;
+  top.forEach((r,idx)=>{
+    const row = ws.getRow(6+idx);
+    cols.forEach((c,i)=>{
+      const cell = row.getCell(i+1); const v = c.f(r);
+      cell.value = (v===undefined || v==='') ? null : v;
+      cell.fill = {type:'pattern', pattern:'solid', fgColor:{argb: idx%2 ? 'FFFFFFFF' : SOFT}};
+      if(c.n) cell.numFmt = c.n;
+      if(c.hot) cell.font = {bold:true, color:{argb:STRONG}};
+      if(c.link && r.BillCopyURL) cell.font = {color:{argb:'FF2A5FD9'}, underline:true};
+    });
+    row.getCell(1).font = {bold:true}; row.getCell(1).alignment = {horizontal:'center'}; row.getCell(2).alignment = {horizontal:'center'};
+    row.height = 18;
+  });
+  // Sheet 2 — every line of those bills, so the distributor sees the whole bill, not only the worst line.
+  const sel = new Map(top.map(r=>[r.BillUID, r._rank + (r._n/100)]));
+  const lines = (window.__subRows||[]).filter(r=>sel.has(r.BillUID)).sort((a,b)=> (sel.get(a.BillUID)-sel.get(b.BillUID)) || String(a.ProductName||'').localeCompare(String(b.ProductName||'')));
+  const w2 = wb.addWorksheet('Bill Lines', {views:[{state:'frozen', ySplit:1}]});
+  const c2 = [['Rank',7],['DB Code',11],['DB Name',28],['Bill No',14],['Bill Date',12],['Retailer / Outlet',26],['Product',34],['Company Rate (₹/kg)',14],['Invoice Rate (₹/kg)',14],['Variance %',11],['Status',16],['Amount (₹)',13]];
+  w2.columns = c2.map(x=>({width:x[1]}));
+  c2.forEach((x,i)=>{ const cell = w2.getRow(1).getCell(i+1); cell.value = x[0]; cell.font={bold:true,color:{argb:WHITE}}; cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:INK}}; });
+  lines.forEach((r,i)=>{
+    const row = w2.getRow(2+i);
+    const amt = r.Status==='over' ? subLineAmt_(r) : (r.Status==='under' ? -subLineAmt_(r) : null);
+    const pct = Number(r.VariancePct);
+    [Math.floor(sel.get(r.BillUID)), r.DBCode, r.DBName, r.BillNo, normalizeDMYDisplay(r.BillDate), r.Retailer, r.ProductName, Number(r.CompanyRate)||null, Number(r.InvoiceRate)||null, isNaN(pct)?null:pct/100, statusLabelFor(r.Status), amt]
+      .forEach((v,j)=>{ row.getCell(j+1).value = (v===undefined||v==='')?null:v; });
+    row.getCell(8).numFmt = row.getCell(9).numFmt = row.getCell(12).numFmt = '#,##0.00'; row.getCell(10).numFmt = '+0.0%;-0.0%';
+    if(r.Status===mode){ for(let j=1;j<=12;j++) row.getCell(j).fill = {type:'pattern', pattern:'solid', fgColor:{argb:SOFT}}; row.getCell(10).font = row.getCell(12).font = {bold:true,color:{argb:STRONG}}; }
+  });
+  // Sheet 3 — summary
+  const w3 = wb.addWorksheet('Summary'); w3.columns = [{width:42},{width:22}];
+  const tot = top.reduce((a,r)=>a+r._billAmt,0), pcts = top.map(r=>subAbsPct_(r)).filter(x=>x!=null);
+  const sum = [['Report', `Highest ${isOver?'overcharge':'undercharge'} bills per distributor (${Number(window.__subTopPer||1)===1?'1 bill':'top '+window.__subTopPer+' bills'} each)`], ['Period', `${range} (${basis})`], ['Ranked by', metric],
+    ['Distributors listed', new Set(top.map(r=>r._rank)).size], ['Bills listed', top.length], [`Highest variance %`, pcts.length ? Math.max(...pcts)/100 : null], ['Average variance % (listed lines)', pcts.length ? (pcts.reduce((a,b)=>a+b,0)/pcts.length)/100 : null],
+    [`Total ${isOver?'overcharge':'undercharge'} on listed bills (₹)`, Number(tot.toFixed(2))], ['Bills without an attached copy', top.filter(r=>!r.BillCopyURL).length],
+    ['Generated (IST)', formatISTDateTime(new Date())]];
+  sum.forEach((x,i)=>{ w3.getCell(i+1,1).value=x[0]; w3.getCell(i+1,1).font={bold:true}; w3.getCell(i+1,2).value=x[1]; });
+  w3.getCell(6,2).numFmt = w3.getCell(7,2).numFmt = '0.0%'; w3.getCell(8,2).numFmt = '#,##0.00';
+  const buf = await wb.xlsx.writeBuffer();
+  const url = URL.createObjectURL(new Blob([buf], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+  const a = document.createElement('a'); a.href = url; a.download = `Highest_${isOver?'Overcharge':'Undercharge'}_per_Distributor_${istDateDMY()}.xlsx`;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url), 5000);
+  toast(`Notice report downloaded — ${top.length} bill${top.length===1?'':'s'}`, 'ok');
 }
 const __subHay = new WeakMap();
 // Everything a person could search a bill by: every field of the line + readable status + copy attached / missing.
@@ -1771,7 +1993,7 @@ function subHaystack(r){
 }
 function applySubmissionFilters(){
   let rows = window.__subRows||[];
-  const sig = [window.__subAuditor,window.__subVerifier,window.__subStatus,window.__subCategory,window.__subDBName,window.__subUniqueBillsOnly,window.__subFrom,window.__subTo,window.__subDateBasis,window.__subQ].join('|');
+  const sig = [JSON.stringify(window.__subDeep||{}),window.__subTopPer,window.__subTopMode,window.__subTopMetric,window.__subTopN,window.__subAuditor,window.__subVerifier,window.__subStatus,window.__subCategory,window.__subDBName,window.__subUniqueBillsOnly,window.__subFrom,window.__subTo,window.__subDateBasis,window.__subQ].join('|');
   if(sig!==window.__subSig){ window.__subSig = sig; window.__subPage = 1; } // a background sync adding rows keeps your page; changing a filter starts from page 1
   if(window.__subAuditor) rows = rows.filter(r=>r.AuditorName===window.__subAuditor);
   if(window.__subVerifier) rows = rows.filter(r=>r.VerifiedBy===window.__subVerifier);
@@ -1779,28 +2001,35 @@ function applySubmissionFilters(){
   if(window.__subDBName) rows = rows.filter(r=>r.DBName===window.__subDBName);
   { const terms = String(window.__subQ||'').toLowerCase().split(/\s+/).filter(Boolean);       // every word must match somewhere in the row
     if(terms.length) rows = rows.filter(r=>{ const h = subHaystack(r); return terms.every(t=>h.includes(t)); }); }
+  rows = subApplyDeep_(rows);
   // Overcharge-photo export uses every filter EXCEPT Status (it always means overcharge lines only).
   window.__subPreStatusRows = rows;
+  const topMode = window.__subTopMode || '';
+  window.__subTopRows = topMode ? subSelectTop_(rows, topMode, window.__subTopMetric||'pct', Number(window.__subTopN)||0, Number(window.__subTopPer)||1) : null;
   updatePhotoButton();
-  if(window.__subStatus) rows = rows.filter(r=>r.Status===window.__subStatus);
+  if(topMode) rows = rows.filter(r=>r.Status===topMode);
+  else if(window.__subStatus) rows = rows.filter(r=>r.Status===window.__subStatus);
   // Analytics strip above the table reflects every filter EXCEPT the
   // unique-bills-only display toggle — so "unique bills" there always means
   // the real count for whatever's filtered, whether or not the table itself
   // is currently deduped down to one row per bill.
   renderFilteredAnalyticsStrip(rows);
-  if(window.__subUniqueBillsOnly){
+  if(window.__subUniqueBillsOnly && !topMode){
     const seen = new Set();
     rows = rows.filter(r=>{ if(seen.has(r.BillUID)) return false; seen.add(r.BillUID); return true; });
   }
   // Grouped by Auditor first (then Verifier, then date) so one person's
   // lines sit together instead of interleaved in submission order — this is
   // the "arranged by auditor/verifier" view without needing a separate tab.
-  rows = [...rows].sort((a,b)=>
+  rows = topMode ? window.__subTopRows : [...rows].sort((a,b)=>
     (a.AuditorName||'').localeCompare(b.AuditorName||'') ||
     (a.VerifiedBy||'').localeCompare(b.VerifiedBy||'') ||
     String(a.Timestamp||'').localeCompare(String(b.Timestamp||''))
   );
   window.__subFilteredRows = rows;
+  { const eb = $('#subExport'); if(eb){ eb.textContent = topMode ? '⬇ Notice report (Excel)' : '⬇ Export (Pro format)'; eb.disabled = !rows.length; }
+    const bx = $('#subTopBox'); if(bx) bx.classList.toggle('on', !!topMode);
+    const hint = document.querySelector('.sub-export .sub-dl-title span'); if(hint) hint.textContent = topMode ? 'ranked notice report — highest bill(s) per distributor' : 'current filtered table'; }
   renderSubmissionsTable(rows);
   renderActiveFilterChips();
 }
@@ -1838,6 +2067,7 @@ function goToFilteredSubmissions(filters){
   window.__subVerifier = filters.verifiedByName || '';
   window.__subDBName = filters.dbName || '';
   window.__subUniqueBillsOnly = !!filters.uniqueBillsOnly;
+  window.__subDeep = {}; window.__subTopMode = '';
   if(filters.fromDate!==undefined) window.__subFrom = filters.fromDate;
   if(filters.toDate!==undefined) window.__subTo = filters.toDate;
   if(filters.dateBasis) window.__subDateBasis = filters.dateBasis;
@@ -1853,6 +2083,15 @@ function renderActiveFilterChips(){
   if(window.__subVerifier) chips.push({label:`Verifier: ${window.__subVerifier}`, clear:()=>{window.__subVerifier='';}});
   if(window.__subDBName) chips.push({label:`Distributor: ${window.__subDBName}`, clear:()=>{window.__subDBName='';}});
   if(window.__subUniqueBillsOnly) chips.push({label:'Unique bills only', clear:()=>{window.__subUniqueBillsOnly=false;}});
+  if(window.__subTopMode) chips.push({label:`Highest ${window.__subTopMode==='over'?'overcharge':'undercharge'} per distributor — ${Number(window.__subTopPer||1)===1?'1 bill':'top '+window.__subTopPer+' bills'}`, clear:()=>{ window.__subTopMode=''; const m=$('#subTopMode'); if(m) m.value=''; }});
+  subDeepSummary_().forEach(t=>chips.push({label:t, clear:()=>{ const d=window.__subDeep||{};
+    if(/^Variance/.test(t)){ d.pctMin=d.pctMax=null; $('#subDpMin').value=''; $('#subDpMax').value=''; }
+    else if(/^Rate difference/.test(t)){ d.diffMin=d.diffMax=null; $('#subDDiff').value=''; $('#subDDiffMax').value=''; }
+    else if(/^Line amount/.test(t)){ d.amtMin=null; $('#subDAmt').value=''; }
+    else if(/^Product/.test(t)){ d.product=''; $('#subDProduct').value=''; }
+    else if(/^Location/.test(t)){ d.location=''; $('#subDLocation').value=''; }
+    else { d.minBills=null; $('#subDMinBills').value=''; }
+    window.__subDeep = d; }}));
   if(!chips.length){ el.innerHTML=''; return; }
   el.innerHTML = chips.map((c,i)=>`<span class="filter-chip" data-chip="${i}">${esc(c.label)} <b>×</b></span>`).join('');
   $all('.filter-chip', el).forEach((chip,i)=>chip.addEventListener('click', ()=>{
@@ -1892,12 +2131,13 @@ function renderSubmissionsTable(rows){
       <button class="btn small" id="subPrev" ${window.__subPage<=1?'disabled':''}>← Prev</button>
       <span class="small-muted">Rows ${fmtInt((window.__subPage-1)*PAGE+1)}–${fmtInt(Math.min(window.__subPage*PAGE, rows.length))} of ${fmtInt(rows.length)} · page ${window.__subPage}/${totalPages}</span>
       <button class="btn small" id="subNext" ${window.__subPage>=totalPages?'disabled':''}>Next →</button></div>` : '';
+  const ranked = rows.length && rows[0]._rank!=null;
   content.innerHTML = `${SUPER?`<div id="subSelBar" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0;padding:8px 12px;border:1px solid var(--edge);border-radius:10px;background:var(--panel-3);"></div>`:''}${pager}<div class="table-wrap"><table>
-    <thead><tr>${SUPER?`<th><input type="checkbox" id="subSelPage" title="Select this page"></th>`:''}${cols.map(c=>`<th>${c==='BillCopy'?'Bill Copy':c}</th>`).join('')}${SUPER?'<th>Delete</th>':''}</tr></thead>
+    <thead><tr>${SUPER?`<th><input type="checkbox" id="subSelPage" title="Select this page"></th>`:''}${ranked?'<th>Rank</th><th>Bill</th>':''}${cols.map(c=>`<th>${c==='BillCopy'?'Bill Copy':c}</th>`).join('')}${ranked?'<th>Lines in bill</th><th>Bill ₹</th><th>Distributor bills</th><th>Distributor ₹</th>':''}${SUPER?'<th>Delete</th>':''}</tr></thead>
     <tbody>${pageRows.map(r=>{
-      const newGroup = r.AuditorName!==lastAuditor;
+      const newGroup = !ranked && r.AuditorName!==lastAuditor;
       lastAuditor = r.AuditorName;
-      return `<tr class="${newGroup?'auditor-group-start':''}">${SUPER?`<td><input type="checkbox" data-sel="${esc(r._k||'')}" ${window.__subSel.has(r._k)?'checked':''}></td>`:''}${cols.map(c=>{
+      return `<tr class="${newGroup?'auditor-group-start':''}">${SUPER?`<td><input type="checkbox" data-sel="${esc(r._k||'')}" ${window.__subSel.has(r._k)?'checked':''}></td>`:''}${ranked?`<td><span class="rank-badge">#${r._rank}</span></td><td>${r._n} of ${r._of}</td>`:''}${cols.map(c=>{
       if(c==='BillCopy') return `<td>${billCopyLinkCell(r)}</td>`;
       if(c==='Status') return `<td>${statusBadge(r[c])}</td>`;
       if(['CompanyRate','InvoiceRate','OverchargeAmt','UnderchargeAmt'].includes(c)) return `<td class="num">${fmtMoney(r[c])}</td>`;
@@ -1905,7 +2145,7 @@ function renderSubmissionsTable(rows){
       if(c==='Timestamp') return `<td>${esc(formatISTDateTime(r[c]))}</td>`;
       if(DATE_DISPLAY_FIELDS.includes(c)) return `<td>${esc(normalizeDMYDisplay(r[c]))}</td>`;
       return `<td>${esc(r[c])}</td>`;
-    }).join('')}${SUPER?`<td style="white-space:nowrap;"><button class="btn small danger" data-del-line="${esc(r._k||'')}">🗑 Line</button> <button class="btn small danger" data-del-bill="${esc(r.BillUID||'')}">🗑 Bill</button></td>`:''}</tr>`; }).join('')}</tbody>
+    }).join('')}${ranked?`<td class="num">${fmtInt(r._billLines)}</td><td class="num">${fmtMoney(r._billAmt)}</td><td class="num">${fmtInt(r._dbBills)}</td><td class="num">${fmtMoney(r._dbAmt)}</td>`:''}${SUPER?`<td style="white-space:nowrap;"><button class="btn small danger" data-del-line="${esc(r._k||'')}">🗑 Line</button> <button class="btn small danger" data-del-bill="${esc(r.BillUID||'')}">🗑 Bill</button></td>`:''}</tr>`; }).join('')}</tbody>
   </table></div>${pager}`;
   $all('[data-del-line]').forEach(b=>b.addEventListener('click', ()=>{ const r = AdminStore.byKey.get(b.dataset.delLine); if(r) sdOpenDelete([r]); }));
   $all('[data-del-bill]').forEach(b=>b.addEventListener('click', ()=>{ const ls = AdminStore.rows.filter(x=>x.BillUID===b.dataset.delBill); if(ls.length) sdOpenDelete(ls); }));
@@ -2078,6 +2318,8 @@ async function exportProExcel(rows, filenamePrefix, viewLabel){
    file name = DBCode_DBName_Verifier_CollectedBy_BillDate_uid — same as before. */
 function updatePhotoButton(){
   const btn = $('#subExportPhotos'), typeSel = $('#subPhotoType'), folderSel = $('#subPhotoFolder'); if(!btn || !typeSel || !folderSel) return;
+  if(window.__subTopMode) return updatePhotoButtonTop_(btn, typeSel, folderSel);
+  typeSel.disabled = false; folderSel.disabled = false;
   // The photo type follows the Status filter automatically (no Status filter = all photos);
   // it can still be changed here without touching the table.
   const st = window.__subStatus||'';
@@ -2120,6 +2362,27 @@ function updatePhotoButton(){
   btn.onclick = ()=>exportBillPhotosZip(prepared, btn, {prepared:true, byAuditor:true,
     zipName: `Invoices_${cl(typeLbl)}_${cl(who)}_${cl(range)}.zip`,
     summary: `${typeLbl}, ${who}, ${range}${noPhoto?` — ${noPhoto} invoice(s) had no copy attached`:''}`});
+}
+// Top Offender mode: only the one worst bill of each distributor, numbered in rank order.
+function updatePhotoButtonTop_(btn, typeSel, folderSel){
+  const mode = window.__subTopMode, rows = window.__subTopRows || [];
+  const LBL = mode==='over' ? 'Overcharge' : 'Undercharge';
+  typeSel.value = mode; typeSel.disabled = true; folderSel.disabled = true;
+  const cl = x => String(x||'').replace(/[\\/:*?"<>|]/g,'-').replace(/\s+/g,'_').trim() || 'unknown';
+  const range = (window.__subFrom||window.__subTo) ? `${isoToDMYSafe(window.__subFrom)||'…'} to ${isoToDMYSafe(window.__subTo)||'…'}` : 'All time';
+  const pad = Math.max(2, String(rows.length).length);
+  const withPhoto = rows.filter(r=>r.BillCopyURL), noPhoto = rows.length - withPhoto.length;
+  const prepared = withPhoto.map(r=>{
+    const p = subAbsPct_(r), id = String(r.BillUID).replace('bill_','');
+    return Object.assign({}, r, { _folder: cl(`Highest_${LBL}_per_Distributor_${range}`),
+      _base: cl(`${String(r._rank).padStart(pad,'0')}-${r._n}_${r.DBCode}_${r.DBName}_${p!=null?p+'pct':''}_${r.BillDate||''}_${id}`) });
+  });
+  btn.disabled = !prepared.length;
+  btn.innerHTML = `⬇ Download highest ${LBL.toLowerCase()} invoices (${fmtInt(prepared.length)})`;
+  btn.title = `ZIP · only the highest bill(s) of each distributor · numbered in rank order · ${range}${noPhoto?` · ${noPhoto} of these bills have no copy attached`:''}`;
+  btn.onclick = ()=>exportBillPhotosZip(prepared, btn, {prepared:true, byAuditor:true,
+    zipName: `Highest_${LBL}_Invoices_${cl(range)}.zip`,
+    summary: `highest ${LBL.toLowerCase()} bill(s) of each distributor, ${range}${noPhoto?` — ${noPhoto} had no copy attached`:''}`});
 }
 function isoToDMYSafe(iso){ const m=String(iso||'').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m? `${m[3]}-${m[2]}-${m[1]}` : ''; }
 async function exportBillPhotosZip(rows, btn, opts){
