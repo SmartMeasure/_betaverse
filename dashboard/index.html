@@ -217,6 +217,19 @@ td.num{font-family:var(--font-mono);text-align:right;}
 .sub-dl-row .field{min-width:170px;}
 .sub-dl-btn{background:var(--ink);color:#fff;border-color:var(--ink);padding:10px 18px;}
 .sub-dl-btn:hover:not(:disabled){background:#2a2c35;}
+.wk-empty,.wk-on{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:2px 0 12px;padding:11px 14px;border:1px solid var(--edge);border-radius:10px;background:var(--panel);font-size:12.5px;}
+.wk-empty>div,.wk-main{display:flex;flex-direction:column;gap:2px;flex:1;min-width:240px;color:var(--ink-soft);}
+.wk-main b,.wk-empty b{color:var(--ink);}
+.wk-on{border-left:4px solid #2e7d4f;}
+.wk-stats{display:flex;gap:6px;flex-wrap:wrap;}
+.wk-only{display:flex;align-items:center;gap:6px;cursor:pointer;color:var(--ink);}
+.wk-act{display:flex;gap:6px;}
+.wk-badge{display:inline-flex;align-items:center;white-space:nowrap;padding:2px 9px;border-radius:100px;font-size:11.5px;font-weight:700;border:1px solid;}
+.wk-badge.in{background:#e4f4ea;color:#1f6b3f;border-color:#b9e0c7;}
+.wk-badge.diff{background:#fff3d6;color:#8a5a00;border-color:#f0d9a0;}
+.wk-badge.out{background:#fbe1dd;color:#a3281b;border-color:#f1b9b2;}
+tr.wk-row-out td{background:#fff2f0;}
+tr.wk-row-diff td{background:#fffaea;}
 .sub-pr-row{margin-top:12px;padding-top:12px;border-top:1px dashed var(--edge);}
 .bp-ov{position:fixed;inset:0;z-index:420;background:rgba(10,10,15,.6);display:flex;align-items:center;justify-content:center;padding:16px;}
 .bp-card{background:var(--panel);border-radius:14px;max-width:520px;width:100%;max-height:92vh;overflow:auto;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.35);}
@@ -406,7 +419,7 @@ tr.rep-row td{background:#faf6ff;}
 // Bump this on every delivered file so the running app itself shows which
 // build is loaded — matches the same badge pattern in Rate Ledger, so a
 // screenshot of either app always confirms which version is actually open.
-const APP_VERSION = 'v55';
+const APP_VERSION = 'v56';
 /* ==================== SUPABASE BACKEND ====================
    Same action names the app has always used (login / submit / mydata / syncdata …) — each one is
    now a single fast call to a Postgres function (rl_*) on Supabase. Photos go straight to Supabase
@@ -1850,6 +1863,7 @@ async function renderSubmissions(){
     </section>
     <div id="subActiveFilters" style="margin-top:2px;"></div>
     <div id="subTopInfo"></div>
+    <div id="subWork"></div>
     <div id="subAnalyticsStrip"></div>
     <div id="subContent">${ultimateLoaderHtml('subLoader')}</div>
   `;
@@ -2043,6 +2057,7 @@ async function exportNoticeExcel(){
   const mt = window.__subTopMetric||'pct', metric = mt==='amt' ? 'Bill total amount (₹)' : (mt==='pct' ? 'Variance %' : '₹ per kg above company rate');
   const wb = new ExcelJS.Workbook(); wb.creator = 'Rate Audit'; wb.created = new Date();
   const ws = wb.addWorksheet(isOver ? 'Highest Overcharge' : 'Highest Undercharge', {views:[{state:'frozen', ySplit:5, xSplit:4}]});
+  const WK = workGet_();
   const cols = [
     {h:'Rank', w:7, f:r=>r._rank}, {h:'Bill', w:8, f:r=>`${r._n} of ${r._of}`}, {h:'DB Code', w:11, f:r=>r.DBCode}, {h:'DB Name', w:28, f:r=>r.DBName},
     {h:'Location', w:14, f:r=>r.Location}, {h:'SO Name', w:16, f:r=>r.SOName}, {h:'ASM Name', w:16, f:r=>r.ASMName}, {h:'RSM Name', w:16, f:r=>r.RSMName},
@@ -2055,6 +2070,7 @@ async function exportNoticeExcel(){
     {h:'Lines in this bill', w:11, f:r=>r._billLines}, {h:'Bill total (₹)', w:13, f:r=>r._billAmt, n:'#,##0.00'},
     {h:'Distributor: bills', w:12, f:r=>r._dbBills}, {h:'Distributor: total (₹)', w:15, f:r=>r._dbAmt, n:'#,##0.00'},
     {h:'Also last month?', w:16, f:r=>r._prev ? 'YES — repeat' : 'No', rep:true}, {h:'Last month: bills', w:12, f:r=>r._prev ? r._prev.bills : null}, {h:'Last month: total (₹)', w:15, f:r=>r._prev ? r._prev.amt : null, n:'#,##0.00'}, {h:'Last month: worst %', w:13, f:r=>r._prev ? r._prev.worstPct/100 : null, n:'0.0%'},
+    ...(WK ? [{h:'In working file?', w:24, f:r=>r._work==='in' ? 'Yes' : (r._work==='diff' ? 'Different bill in working' : 'No — not in working'), wk:true}] : []),
     {h:'Collected By', w:20, f:r=>r.AuditorName}, {h:'Verified By', w:20, f:r=>r.VerifiedBy}, {h:'Submission Date', w:14, f:r=>normalizeDMYDisplay(r.SubmissionDate)},
     {h:'Bill Copy', w:14, f:r=>r.BillCopyURL ? {text:'View photo', hyperlink:photoExcelLink(r.BillCopyURL, r.BillCopyDownloadURL)} : 'Not attached', link:true }
   ];
@@ -2089,9 +2105,49 @@ async function exportNoticeExcel(){
     if(r._prev){   // repeat from last month — purple highlight on the distributor and the last-month cells
       cols.forEach((c,i)=>{ if(c.rep || /^Last month/.test(c.h) || c.h==='DB Name' || c.h==='DB Code'){ const cell=row.getCell(i+1); cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFE8DDF8'}}; cell.font={bold:true,color:{argb:'FF5B2FA3'}}; } });
     }
-    row.getCell(1).font = {bold:true}; row.getCell(1).alignment = {horizontal:'center'}; row.getCell(2).alignment = {horizontal:'center'};
+    if(WK && (r._work==='out' || r._work==='diff')){   // not in the working — whole row red (distributor missing) / amber (working uses another bill)
+      const fillC = r._work==='out' ? 'FFF8C9C3' : 'FFFFE9A8', fontC = r._work==='out' ? 'FF9B1C10' : 'FF7A4F00';
+      cols.forEach((c,i)=>{ const cell=row.getCell(i+1); cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:fillC}}; if(!c.link) cell.font={bold:!!(c.wk||c.hot||i<2||c.h==='DB Name'), color:{argb:fontC}}; });
+    }
+    row.getCell(1).font = Object.assign({}, row.getCell(1).font||{}, {bold:true}); row.getCell(1).alignment = {horizontal:'center'}; row.getCell(2).alignment = {horizontal:'center'};
     row.height = 18;
   });
+  // Sheet 2 — bills of this report that are NOT in the working file (with the exact count).
+  let wkOutRows = [], wkDiffRows = [], wkMissing = 0;
+  if(WK){
+    wkOutRows = top.filter(r=>r._work==='out'); wkDiffRows = top.filter(r=>r._work==='diff');
+    const inReport = new Set(top.map(r=>String(r.DBCode||'').trim())); wkMissing = Object.keys(WK.byDb).filter(k=>!inReport.has(k)).length;
+    const wn = wb.addWorksheet('Not in Working', {views:[{state:'frozen', ySplit:6}]});
+    const extraRows = [...wkOutRows, ...wkDiffRows].sort((a,b)=>a._rank-b._rank);
+    const nc = [['Rank',7,r=>r._rank],['DB Code',11,r=>r.DBCode],['DB Name',28,r=>r.DBName],['Location',14,r=>r.Location],
+      ['Why it is extra',34,r=>r._work==='out' ? 'Distributor is not in the working file' : 'Working file uses a different bill for this distributor'],
+      ['Bill No',14,r=>r.BillNo],['Bill Date',12,r=>normalizeDMYDisplay(r.BillDate)],['Retailer / Outlet',26,r=>r.Retailer],['Product',32,r=>r.ProductName],
+      ['Variance %',11,r=>{ const x=Number(r.VariancePct); return isNaN(x)?null:x/100; },'+0.0%;-0.0%'],['Overcharge on this line (₹)',16,r=>subLineAmt_(r),'#,##0.00'],['Bill total (₹)',13,r=>r._billAmt,'#,##0.00'],
+      ['Bill copy',14,r=>r.BillCopyURL ? {text:'View photo', hyperlink:photoExcelLink(r.BillCopyURL, r.BillCopyDownloadURL)} : 'Not attached'],
+      ['Working bill: Bill No',16,r=>{ const x = WK.byDb[String(r.DBCode||'').trim()]; const b = x ? workBillInfo_(x.uid) : null; return b ? b.billNo : (x ? x.uid : null); }],
+      ['Working bill: Bill Date',14,r=>{ const x = WK.byDb[String(r.DBCode||'').trim()]; const b = x ? workBillInfo_(x.uid) : null; return b ? normalizeDMYDisplay(b.billDate) : null; }],
+      ['Working bill: Variance %',14,r=>{ const x = WK.byDb[String(r.DBCode||'').trim()]; const b = x ? workBillInfo_(x.uid) : null; return b && b.pct!=null ? b.pct/100 : null; },'0.0%']];
+    wn.columns = nc.map(c=>({width:c[1]}));
+    wn.mergeCells(1,1,1,nc.length);
+    wn.getCell(1,1).value = 'BILLS NOT IN THE WORKING FILE'; wn.getCell(1,1).font = {size:13,bold:true,color:{argb:WHITE}}; wn.getCell(1,1).fill = {type:'pattern',pattern:'solid',fgColor:{argb:'FFB23A2E'}}; wn.getRow(1).height = 24;
+    wn.mergeCells(2,1,2,nc.length);
+    wn.getCell(2,1).value = `Working file: ${WK.name} (${WK.count} distributors).  This report lists ${top.length} bill${top.length===1?'':'s'}; ${top.length-extraRows.length} match the working, and ${extraRows.length} ${extraRows.length===1?'is':'are'} extra.`;
+    wn.getCell(2,1).font = {italic:true,size:10,color:{argb:'FF6B6E76'}};
+    wn.mergeCells(3,1,3,nc.length);
+    wn.getCell(3,1).value = `Extra bills: ${extraRows.length}  =  ${wkOutRows.length} from distributors that are not in the working (red)  +  ${wkDiffRows.length} where the working uses a different bill (amber).`;
+    wn.getCell(3,1).font = {bold:true,size:11,color:{argb:'FF9B1C10'}};
+    wn.mergeCells(4,1,4,nc.length);
+    wn.getCell(4,1).value = wkMissing ? `${wkMissing} distributor${wkMissing===1?'':'s'} in the working ${wkMissing===1?'is':'are'} not part of this report (filters / period).` : 'Every distributor in the working is part of this report.';
+    wn.getCell(4,1).font = {italic:true,size:10,color:{argb:'FF6B6E76'}};
+    nc.forEach((c,i)=>{ const cell = wn.getRow(6).getCell(i+1); cell.value = c[0]; cell.font={bold:true,color:{argb:WHITE}}; cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:i>=13?'FF2E7D4F':'FF1E2438'}}; cell.alignment={wrapText:true,vertical:'middle'}; });
+    wn.getRow(6).height = 32;
+    if(!extraRows.length) wn.getCell(7,1).value = 'Every bill in this report is also in the working file.';
+    extraRows.forEach((r,i)=>{ const row = wn.getRow(7+i), isOut = r._work==='out';
+      nc.forEach((c,j)=>{ const v = c[2](r); const cell = row.getCell(j+1); cell.value = (v===undefined||v==='')?null:v; if(c[3]) cell.numFmt=c[3];
+        cell.fill = {type:'pattern',pattern:'solid',fgColor:{argb: j>=13 ? 'FFE4F4EA' : (isOut ? 'FFF8C9C3' : 'FFFFE9A8')}};
+        if(j===12 && r.BillCopyURL) cell.font = {color:{argb:'FF2A5FD9'}, underline:true}; else if(j<13) cell.font = {color:{argb:isOut?'FF9B1C10':'FF7A4F00'}, bold:j<3||j===4}; });
+      row.height = 18; });
+  }
   // Sheet 2 — distributors that were ALSO in overcharge / undercharge last month, with last month's worst bill.
   {
     const wl = wb.addWorksheet('Last Month', {views:[{state:'frozen', ySplit:4}]});
@@ -2137,6 +2193,7 @@ async function exportNoticeExcel(){
   const sum = [['Report', `Highest ${isOver?'overcharge':'undercharge'} bills per distributor (${Number(window.__subTopPer||1)===1?'1 bill':'top '+window.__subTopPer+' bills'} each)`], ['Period', `${range} (${basis})`], ['Ranked by', metric],
     ['Distributors listed', new Set(top.map(r=>r._rank)).size], ['Bills listed', top.length], [`Highest variance %`, pcts.length ? Math.max(...pcts)/100 : null], ['Average variance % (listed lines)', pcts.length ? (pcts.reduce((a,b)=>a+b,0)/pcts.length)/100 : null],
     [`Total ${isOver?'overcharge':'undercharge'} on listed bills (₹)`, Number(tot.toFixed(2))], ['Bills without an attached copy', top.filter(r=>!r.BillCopyURL).length], ['Also in '+(isOver?'overcharge':'undercharge')+' last month ('+(pinf.range?pinf.range.label:'n/a')+')', pinf.range ? pinf.repeat+' distributor'+(pinf.repeat===1?'':'s') : 'needs a From date'],
+    ...(WK ? [['Working file', `${WK.name} (${WK.count} distributors)`], ['Bills in this report that match the working', top.length - wkOutRows.length - wkDiffRows.length], ['Extra bills — distributor not in the working', wkOutRows.length], ['Extra bills — working uses a different bill', wkDiffRows.length], ['Extra bills in total (listed in "Not in Working")', wkOutRows.length + wkDiffRows.length], ['Working distributors not in this report', wkMissing]] : []),
     ['Generated (IST)', formatISTDateTime(new Date())]];
   sum.forEach((x,i)=>{ w3.getCell(i+1,1).value=x[0]; w3.getCell(i+1,1).font={bold:true}; w3.getCell(i+1,2).value=x[1]; });
   w3.getCell(6,2).numFmt = w3.getCell(7,2).numFmt = '0.0%'; w3.getCell(8,2).numFmt = '#,##0.00'; w3.columns = [{width:46},{width:34}];
@@ -2173,7 +2230,9 @@ function applySubmissionFilters(){
   const topMode = window.__subTopMode || '';
   window.__subTopRows = topMode ? subSelectTop_(rows, topMode, window.__subTopMetric||'pct', Number(window.__subTopN)||0, Number(window.__subTopPer)||1) : null;
   if(topMode) subAttachPrev_(window.__subTopRows, topMode);
+  subAttachWork_(topMode ? window.__subTopRows : []);
   updatePhotoButton();
+  workPaintStrip_();
   if(topMode) rows = rows.filter(r=>r.Status===topMode);
   else if(window.__subStatus) rows = rows.filter(r=>r.Status===window.__subStatus);
   // Analytics strip above the table reflects every filter EXCEPT the
@@ -2535,11 +2594,11 @@ function renderSubmissionsTable(rows){
       <button class="btn small" id="subNext" ${window.__subPage>=totalPages?'disabled':''}>Next →</button></div>` : '';
   const ranked = rows.length && rows[0]._rank!=null;
   content.innerHTML = `${SUPER?`<div id="subSelBar" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0;padding:8px 12px;border:1px solid var(--edge);border-radius:10px;background:var(--panel-3);"></div>`:''}${pager}<div class="table-wrap"><table>
-    <thead><tr>${SUPER?`<th><input type="checkbox" id="subSelPage" title="Select this page"></th>`:''}${ranked?'<th>Rank</th><th>Bill</th><th title="Was this distributor also in overcharge / undercharge in the previous calendar month?">Last month</th>':''}${cols.map(c=>`<th>${c==='BillCopy'?'Bill Copy':c}</th>`).join('')}${ranked?'<th>Lines in bill</th><th>Bill ₹</th><th>Distributor bills</th><th>Distributor ₹</th>':''}${SUPER?'<th>Delete</th>':''}</tr></thead>
+    <thead><tr>${SUPER?`<th><input type="checkbox" id="subSelPage" title="Select this page"></th>`:''}${ranked?'<th>Rank</th><th>Bill</th><th title="Was this distributor also in overcharge / undercharge in the previous calendar month?">Last month</th>':''}${ranked&&workGet_()?'<th>Working file</th>':''}${cols.map(c=>`<th>${c==='BillCopy'?'Bill Copy':c}</th>`).join('')}${ranked?'<th>Lines in bill</th><th>Bill ₹</th><th>Distributor bills</th><th>Distributor ₹</th>':''}${SUPER?'<th>Delete</th>':''}</tr></thead>
     <tbody>${pageRows.map(r=>{
       const newGroup = !ranked && r.AuditorName!==lastAuditor;
       lastAuditor = r.AuditorName;
-      return `<tr class="${newGroup?'auditor-group-start':''}${ranked && r._prev ? ' rep-row':''}">${SUPER?`<td><input type="checkbox" data-sel="${esc(r._k||'')}" ${window.__subSel.has(r._k)?'checked':''}></td>`:''}${ranked?`<td><span class="rank-badge">#${r._rank}</span></td><td>${r._n} of ${r._of}</td><td>${r._prev?`<span class="rep-badge" title="${esc(`Also in ${window.__subTopMode==='over'?'overcharge':'undercharge'} in ${r._prev.range}: ${r._prev.bills} bill(s), ₹${fmtMoney(r._prev.amt)}, worst ${r._prev.worstPct}%`)}">Repeat · ${fmtInt(r._prev.bills)} bill${r._prev.bills===1?'':'s'}</span>`:'<span class="small-muted">—</span>'}</td>`:''}${cols.map(c=>{
+      return `<tr class="${newGroup?'auditor-group-start':''}${ranked && r._prev ? ' rep-row':''}${ranked && r._work==='out' ? ' wk-row-out':''}${ranked && r._work==='diff' ? ' wk-row-diff':''}">${SUPER?`<td><input type="checkbox" data-sel="${esc(r._k||'')}" ${window.__subSel.has(r._k)?'checked':''}></td>`:''}${ranked?`<td><span class="rank-badge">#${r._rank}</span></td><td>${r._n} of ${r._of}</td><td>${r._prev?`<span class="rep-badge" title="${esc(`Also in ${window.__subTopMode==='over'?'overcharge':'undercharge'} in ${r._prev.range}: ${r._prev.bills} bill(s), ₹${fmtMoney(r._prev.amt)}, worst ${r._prev.worstPct}%`)}">Repeat · ${fmtInt(r._prev.bills)} bill${r._prev.bills===1?'':'s'}</span>`:'<span class="small-muted">—</span>'}</td>${workGet_()?`<td>${workBadgeHtml_(r)}</td>`:''}`:''}${cols.map(c=>{
       if(c==='BillCopy') return `<td>${billCopyLinkCell(r)}</td>`;
       if(c==='Status') return `<td>${statusBadge(r[c])}</td>`;
       if(['CompanyRate','InvoiceRate','OverchargeAmt','UnderchargeAmt'].includes(c)) return `<td class="num">${fmtMoney(r[c])}</td>`;
@@ -2878,6 +2937,112 @@ function wirePrintBtn_(prepared){
   pb.onclick = ()=>printBillsBulk(prepared, pb, 'invoices');
 }
 
+/* ---------------- Working file (Over Invoicing Report) ----------------
+   The monthly working lists, per distributor, the ONE "Supported Bill copy with Legal Letter" (a bill UID). Upload it here and:
+   - Download invoices (ZIP) and Print invoices in Highest-bills mode contain ONLY those working bills (same rank order);
+   - the table and the Excel notice report mark every distributor / bill that is NOT in the working
+     (sheet 1: "In working file?" column + red / amber highlight; sheet 2: "Not in Working" with the exact count). */
+let __work = undefined;
+function workKey_(){ return 'rlWorking|' + (typeof asOwner === 'function' ? asOwner() : 'x'); }
+function workGet_(){
+  if(__work === undefined){ try{ __work = JSON.parse(localStorage.getItem(workKey_()) || 'null'); }catch(e){ __work = null; } if(__work && !__work.byDb) __work = null; }
+  return __work;
+}
+function workSet_(w){ __work = w || null; try{ if(__work) localStorage.setItem(workKey_(), JSON.stringify(__work)); else localStorage.removeItem(workKey_()); }catch(e){} }
+async function workParse_(file){
+  if(typeof XLSX === 'undefined') throw new Error('The Excel reader is not loaded — refresh the page and try again');
+  const wb = XLSX.read(await file.arrayBuffer(), { type:'array' });
+  let best = null;
+  for(const name of wb.SheetNames){
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], { header:1, defval:'' });
+    for(let i=0; i<Math.min(rows.length, 15) && !best; i++){
+      const h = rows[i].map(x=>String(x).trim().toLowerCase());
+      const ci = h.indexOf('db code'), ui = h.findIndex(x=>/supported bill/.test(x));
+      if(ci >= 0 && ui >= 0) best = { rows, hi:i, ci, ui, ni:h.indexOf('db name'), ii:h.findIndex(x=>/overcharged item/.test(x)) };
+    }
+    if(best) break;
+  }
+  if(!best) throw new Error('No "DB Code" and "Supported Bill copy…" columns were found in this file');
+  const byDb = {}; let n = 0;
+  for(let r=best.hi+1; r<best.rows.length; r++){
+    const row = best.rows[r];
+    const db = String(parseInt(row[best.ci], 10) || '').trim(), uid = String(row[best.ui] || '').trim();
+    if(!db || !uid) continue;
+    byDb[db] = { uid, name: best.ni >= 0 ? String(row[best.ni]||'').trim() : '', item: best.ii >= 0 ? String(row[best.ii]||'').trim() : '' };
+    n++;
+  }
+  if(!n) throw new Error('No distributor with a supported bill was found in this file');
+  return { name: file.name, loadedAt: Date.now(), byDb, count: n, only: true };
+}
+/* Marks every ranked row: 'in' (same bill as the working), 'diff' (distributor is in the working, with another bill), 'out' (distributor not in the working). */
+function subAttachWork_(rows){
+  const w = workGet_();
+  (rows || []).forEach(r=>{
+    if(!w){ delete r._work; delete r._workUid; return; }
+    const x = w.byDb[String(r.DBCode||'').trim()];
+    r._work = !x ? 'out' : (x.uid === r.BillUID ? 'in' : 'diff'); r._workUid = x ? x.uid : '';
+  });
+}
+function workCounts_(rows){
+  const seen = {}, c = { dbs:0, inW:0, diff:0, out:0 };
+  (rows || []).forEach(r=>{ const k = subDbKey_(r); if(seen[k]) return; seen[k] = 1; c.dbs++; if(r._work==='in') c.inW++; else if(r._work==='diff') c.diff++; else if(r._work==='out') c.out++; });
+  return c;
+}
+/* Details of a bill (by UID) from everything the Dashboard holds. */
+function workBillInfo_(uid){
+  const lines = (AdminStore.rows || []).filter(r=>r.BillUID === uid);
+  if(!lines.length) return null;
+  const first = lines.find(r=>r.BillCopyURL) || lines[0];
+  let pct = null, amt = 0, over = 0; const prods = [];
+  lines.forEach(r=>{ const p = subAbsPct_(r); if(r.Status==='over'){ over += Number(r.OverchargeAmt)||0; if(p!=null && (pct==null || p>pct)) pct = p; prods.push(r.ProductName); } amt += subLineAmt_(r) || 0; });
+  return { uid, row:first, lines, billNo:first.BillNo, billDate:first.BillDate, retailer:first.Retailer, pct, over, products:[...new Set(prods)].join('; ') };
+}
+/* The ZIP / print list when "only working bills" is on: for every working distributor shown in this report, the WORKING's bill, in rank order. */
+function workPrepared_(topRows, LBL, range, cl, pad){
+  const w = workGet_(), out = [], seen = new Set(); let noCopy = 0, notFound = 0, matched = 0;
+  const wanted = new Set(Object.values(w.byDb).map(x=>x.uid)), byUid = new Map();
+  (AdminStore.rows || []).forEach(r=>{ if(wanted.has(r.BillUID)){ const cur = byUid.get(r.BillUID); if(!cur || (!cur.BillCopyURL && r.BillCopyURL)) byUid.set(r.BillUID, r); } });
+  (topRows || []).forEach(t=>{
+    const k = String(t.DBCode||'').trim(), x = w.byDb[k]; if(!x || seen.has(k)) return; seen.add(k); matched++;
+    const row = byUid.get(x.uid);
+    if(!row){ notFound++; return; }
+    if(!row.BillCopyURL){ noCopy++; return; }
+    const id = String(row.BillUID).replace('bill_','');
+    out.push(Object.assign({}, row, { _rank:t._rank, _folder: cl(`Working_${LBL}_Invoices_${range}`),
+      _base: cl(`${String(t._rank).padStart(pad,'0')}_${row.DBCode}_${row.DBName}_${row.BillDate||''}_${id}`) }));
+  });
+  return { prepared: out, noCopy, notFound, matched, total: Object.keys(w.byDb).length };
+}
+function workPaintStrip_(){
+  const el = document.getElementById('subWork'); if(!el) return;
+  const w = workGet_();
+  if(!w){
+    el.innerHTML = `<div class="wk-empty"><div><b>Working file</b><span>Upload the Over Invoicing Report (Excel). Only the bills listed in it are printed and zipped in Highest-bills mode, and every extra bill is marked in the table and the Excel report.</span></div>
+      <label class="btn" id="wkUpBtn">📎 Upload working file<input type="file" id="wkUp" accept=".xls,.xlsx" hidden></label></div>`;
+  } else {
+    const c = workCounts_(window.__subTopMode ? window.__subTopRows : []);
+    const when = new Date(w.loadedAt), p2 = n=>String(n).padStart(2,'0');
+    el.innerHTML = `<div class="wk-on"><div class="wk-main"><b>📎 ${esc(w.name)}</b><span>${fmtInt(w.count)} distributors in the working · loaded ${p2(when.getDate())}-${p2(when.getMonth()+1)}-${when.getFullYear()}</span></div>
+      ${window.__subTopMode ? `<div class="wk-stats"><span class="wk-badge in">${fmtInt(c.inW)} in working</span><span class="wk-badge diff" title="The distributor is in the working, but the working uses a different bill">${fmtInt(c.diff)} different bill</span><span class="wk-badge out" title="Highest-overcharge distributors that are NOT in the working file">${fmtInt(c.out)} not in working</span></div>` : '<span class="small-muted">Turn on "Highest bills per distributor" to compare.</span>'}
+      <label class="wk-only"><input type="checkbox" id="wkOnly" ${w.only?'checked':''}> Print &amp; ZIP only working bills</label>
+      <div class="wk-act"><label class="btn small" id="wkUpBtn">Replace<input type="file" id="wkUp" accept=".xls,.xlsx" hidden></label><button class="btn small" id="wkRm">Remove</button></div></div>`;
+  }
+  const up = el.querySelector('#wkUp');
+  if(up) up.onchange = async ()=>{
+    const f = up.files && up.files[0]; up.value = ''; if(!f) return;
+    try{ const nw = await workParse_(f); workSet_(nw); toast(`Working file loaded — ${nw.count} distributors`, 'ok'); applySubmissionFilters(); }
+    catch(e){ toast('Could not read the working file: ' + (e.message || e), 'err'); }
+  };
+  const rm = el.querySelector('#wkRm'); if(rm) rm.onclick = ()=>{ workSet_(null); toast('Working file removed'); applySubmissionFilters(); };
+  const on = el.querySelector('#wkOnly'); if(on) on.onchange = ()=>{ const cur = workGet_(); if(cur){ cur.only = on.checked; workSet_(cur); } applySubmissionFilters(); };
+}
+function workBadgeHtml_(r){
+  if(!r._work) return '<span class="small-muted">—</span>';
+  if(r._work === 'in') return '<span class="wk-badge in">In working</span>';
+  if(r._work === 'diff') return `<span class="wk-badge diff" title="The working uses another bill for this distributor (${esc(r._workUid)})">Different bill</span>`;
+  return '<span class="wk-badge out" title="This distributor is not in the working file">Not in working</span>';
+}
+
 function updatePhotoButton(){
   const btn = $('#subExportPhotos'), typeSel = $('#subPhotoType'), folderSel = $('#subPhotoFolder'); if(!btn || !typeSel || !folderSel) return;
   if(window.__subTopMode) return updatePhotoButtonTop_(btn, typeSel, folderSel);
@@ -2935,6 +3100,19 @@ function updatePhotoButtonTop_(btn, typeSel, folderSel){
   const range = (window.__subFrom||window.__subTo) ? `${isoToDMYSafe(window.__subFrom)||'…'} to ${isoToDMYSafe(window.__subTo)||'…'}` : 'All time';
   const pad = Math.max(2, String(rows.length).length);
   const withPhoto = rows.filter(r=>r.BillCopyURL), noPhoto = rows.length - withPhoto.length;
+  const W = workGet_();
+  if(W && W.only){
+    const wp = workPrepared_(rows, LBL, range, cl, pad);
+    btn.disabled = !wp.prepared.length;
+    btn.innerHTML = `⬇ Download working invoices (${fmtInt(wp.prepared.length)})`;
+    const miss = wp.noCopy + wp.notFound;
+    btn.title = `ZIP · only the bills listed in the working file (${wp.matched} of ${wp.total} working distributors are in this report) · rank order${miss?` · ${miss} working bill(s) have no copy attached or were not found`:''}`;
+    btn.onclick = ()=>exportBillPhotosZip(wp.prepared, btn, {prepared:true, byAuditor:true,
+      zipName: `Working_${LBL}_Invoices_${cl(range)}.zip`,
+      summary: `working-file bills (${wp.prepared.length} of ${wp.total} working distributors), ${range}${miss?` — ${miss} had no copy attached`:''}`});
+    wirePrintBtn_(wp.prepared);
+    return;
+  }
   const prepared = withPhoto.map(r=>{
     const p = subAbsPct_(r), id = String(r.BillUID).replace('bill_','');
     return Object.assign({}, r, { _folder: cl(`Highest_${LBL}_per_Distributor_${range}`),
