@@ -85,6 +85,43 @@ h1,h2,h3{font-family:var(--font-display);font-weight:600;margin:0;color:var(--in
 .field{margin-bottom:14px;}
 .bill-copy-link{color:var(--accent);text-decoration:none;font-weight:600;font-size:12px;}
 .bill-copy-link:hover{text-decoration:underline;}
+.bc-rep{border:1px solid var(--edge);background:var(--panel-2);color:var(--ink-soft);border-radius:6px;font-size:11px;line-height:1;padding:3px 6px;cursor:pointer;margin-left:4px;}
+.bc-rep:hover{background:var(--accent);color:#fff;border-color:var(--accent);}
+/* Bill copy viewer */
+.bv-ov{position:fixed;inset:0;z-index:400;display:flex;flex-direction:column;background:rgba(12,14,22,.92);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);color:#fff;font-family:inherit;animation:bvIn .16s ease-out;}
+@keyframes bvIn{from{opacity:0}to{opacity:1}}
+.bv-bar{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 18px;background:rgba(255,255,255,.06);border-bottom:1px solid rgba(255,255,255,.1);flex-wrap:wrap;}
+.bv-title{min-width:0;display:flex;flex-direction:column;gap:2px;}
+.bv-title b{font-size:15px;font-weight:700;letter-spacing:.1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:62vw;}
+.bv-title span{font-size:12px;color:rgba(255,255,255,.62);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:62vw;}
+.bv-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.bv-pill{display:inline-flex;align-items:center;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:2px;}
+.bv-pill button{background:transparent;border:0;color:#fff;font:600 14px/1 inherit;min-width:32px;height:30px;border-radius:999px;cursor:pointer;padding:0 10px;}
+.bv-pill button:hover{background:rgba(255,255,255,.16);}
+.bv-pill span{min-width:48px;text-align:center;font-size:12px;font-weight:600;color:rgba(255,255,255,.85);font-variant-numeric:tabular-nums;}
+.bv-btn{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 14px;border-radius:9px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.08);color:#fff;font:600 12.5px/1 inherit;cursor:pointer;text-decoration:none;}
+.bv-btn:hover:not(:disabled){background:rgba(255,255,255,.18);}
+.bv-btn:disabled{opacity:.4;cursor:default;}
+.bv-x{width:34px;height:34px;border-radius:50%;border:0;background:rgba(255,255,255,.12);color:#fff;font-size:15px;cursor:pointer;}
+.bv-x:hover{background:#D6234B;}
+.bv-stage{flex:1;overflow:auto;position:relative;outline:none;cursor:grab;padding:24px;display:flex;}
+.bv-stage.bv-grab{cursor:grabbing;user-select:none;}
+.bv-img{position:relative;margin:auto;flex:none;}
+.bv-img img{position:absolute;left:50%;top:50%;max-width:none;border-radius:6px;background:#fff;box-shadow:0 14px 48px rgba(0,0,0,.55);transform-origin:center center;user-select:none;-webkit-user-drag:none;}
+.bv-pdf{margin:0 auto;flex:none;display:flex;flex-direction:column;align-items:center;gap:16px;}
+.bv-page{background:#fff;border-radius:3px;box-shadow:0 12px 40px rgba(0,0,0,.5);flex:none;}
+.bv-page canvas{display:block;border-radius:3px;}
+.bv-load{margin:auto;display:flex;flex-direction:column;align-items:center;gap:14px;color:rgba(255,255,255,.75);font-size:13px;}
+.bv-load i{width:34px;height:34px;border-radius:50%;border:3px solid rgba(255,255,255,.18);border-top-color:#fff;animation:bvSp .8s linear infinite;}
+@keyframes bvSp{to{transform:rotate(360deg)}}
+.bv-err{margin:auto;max-width:420px;text-align:center;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:16px;padding:26px 24px;}
+.bv-err-ic{width:42px;height:42px;border-radius:50%;background:#D6234B;color:#fff;font-weight:800;font-size:22px;display:flex;align-items:center;justify-content:center;margin:0 auto 12px;}
+.bv-err p{font-size:13px;color:rgba(255,255,255,.72);margin:8px 0 16px;line-height:1.5;word-break:break-word;}
+.bv-err-act{display:flex;gap:8px;justify-content:center;}
+.bv-foot{padding:7px 18px;font-size:11.5px;color:rgba(255,255,255,.5);text-align:center;background:rgba(255,255,255,.04);border-top:1px solid rgba(255,255,255,.08);}
+@media (max-width:640px){.bv-bar{padding:10px 12px;}.bv-stage{padding:12px;}.bv-foot{display:none;}.bv-title b,.bv-title span{max-width:46vw;}}
+@media (prefers-reduced-motion:reduce){.bv-ov{animation:none}.bv-load i{animation-duration:1.6s}}
+
 .filter-chip{display:inline-flex;align-items:center;gap:6px;background:var(--ink);color:#fff;border-radius:100px;padding:5px 12px;font-size:12px;font-weight:600;margin:6px 6px 0 0;cursor:pointer;}
 .filter-chip b{font-weight:700;opacity:.7;}
 .filter-chip:hover b{opacity:1;}
@@ -358,7 +395,7 @@ tr.rep-row td{background:#faf6ff;}
 // Bump this on every delivered file so the running app itself shows which
 // build is loaded — matches the same badge pattern in Rate Ledger, so a
 // screenshot of either app always confirms which version is actually open.
-const APP_VERSION = 'v50';
+const APP_VERSION = 'v52';
 /* ==================== SUPABASE BACKEND ====================
    Same action names the app has always used (login / submit / mydata / syncdata …) — each one is
    now a single fast call to a Postgres function (rl_*) on Supabase. Photos go straight to Supabase
@@ -480,6 +517,7 @@ async function supaDispatch(a){
     case 'deletebill':     return supaRpc('rl_delete_bill', { p_code:a.code, p_pin:a.pin, p_bill_uid:a.billUid, p_product_codes:a.productCodes||null, p_reason:a.reason||'' }, 0);
     case 'deletemany':     return supaRpc('rl_delete_many', { p_code:a.code, p_pin:a.pin, p_items:a.items||[], p_reason:a.reason||'' }, 0);
     case 'deletedlist':    return supaRpc('rl_deleted_list', { p_code:a.code, p_pin:a.pin }, 1);
+    case 'replacedlist':   return supaRpc('rl_replaced_list', { p_code:a.code, p_pin:a.pin }, 1);
     case 'usage':          return supaRpc('rl_usage', { p_code:a.code, p_pin:a.pin }, 1);
     case 'users':          return supaRpc('rl_users_list', { p_code:a.code, p_pin:a.pin }, 1);
     case 'adduser':        return supaRpc('rl_add_user', { p_code:a.code, p_pin:a.pin, p_new:a.newUser }, 0);
@@ -523,7 +561,7 @@ async function supaStoragePut_(billUid, fileName, mimeType, base64Data, folderNa
   if(!res || !res.ok){ let m=''; try{ m=(await res.json()).message||''; }catch(e){} return { ok:false, error: m || ('Upload failed (' + (res&&res.status) + ')') }; }
   return { ok:true, path, url: `${supaCfg().url}/storage/v1/object/public/${SUPA_BUCKET}/${path}` };
 }
-async function supaUploadBillCopy(session, billUid, fileName, mimeType, base64Data, folderName){
+async function supaUploadBillCopy(session, billUid, fileName, mimeType, base64Data, folderName, opts){
   if(!base64Data) return { ok:false, error:'No file data' };
   let sb = null, dr = null, sbErr = '', drErr = '';
   try{ sb = await supaStoragePut_(billUid, fileName, mimeType, base64Data, folderName); if(!sb.ok){ sbErr = sb.error; sb = null; } }catch(e){ sbErr = String(e.message||e); sb = null; }
@@ -534,6 +572,11 @@ async function supaUploadBillCopy(session, billUid, fileName, mimeType, base64Da
   const url  = dr ? dr.url : sb.url;                 // permanent link (Drive) — Supabase link only if Drive failed
   const dl   = sb ? sb.url : dr.url;                 // safety-net copy
   const path = dr ? dr.fileId : sb.path;
+  if(opts && opts.replaceReason){      // Super Admin replace: logged with the reason, overwrites the current link
+    const rp = await supaRpc('rl_replace_copy', { p_code:session.code, p_pin:session.pin, p_bill_uid:billUid, p_url:url, p_dl_url:dl, p_path:path, p_reason:opts.replaceReason }, 0);
+    if(!rp.ok) return { ok:false, error: rp.error || 'Could not replace the bill copy' };
+    return { ok:true, url, dl };
+  }
   const at = await supaRpc('rl_attach_copy', { p_code:session.code, p_pin:session.pin, p_bill_uid:billUid, p_url:url, p_dl_url:dl, p_path:path }, 3);
   if(!at.ok) return { ok:false, error: at.error || 'Could not link the photo to the bill' };
   return { ok:true, url, dl, alreadyAttached: !!at.alreadyAttached };
@@ -2216,6 +2259,230 @@ function renderActiveFilterChips(){
   }));
 }
 function statusLabelFor(s){ return s==='over'?'Overcharge':(s==='under'?'Undercharge':(s==='negligible'?'Overcharge – Negligible':'Match')); }
+/* ---------------- Bill copy viewer (in-app) ----------------
+   "View" on a bill copy opens the photo / PDF right here in a clean full-screen viewer instead of a bare
+   Google page. Images: zoom, rotate, drag to pan. PDFs: every page rendered with pdf.js, zoom.
+   Download is a separate, optional button. The file comes from the Supabase safety copy when it exists,
+   otherwise from Google Drive through the photo script (photojson). */
+const PDFJS_VER = '3.11.174';
+const PDFJS_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/' + PDFJS_VER + '/pdf.min.js';
+const PDFJS_WORKER = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/' + PDFJS_VER + '/pdf.worker.min.js';
+let __pdfjsP = null;
+function loadPdfJs_(){
+  if(window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+  if(__pdfjsP) return __pdfjsP;
+  __pdfjsP = new Promise((ok, bad)=>{
+    const sc = document.createElement('script'); sc.src = PDFJS_URL;
+    sc.onload = ()=>{ try{ window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER; ok(window.pdfjsLib); }catch(e){ bad(e); } };
+    sc.onerror = ()=>{ __pdfjsP = null; bad(new Error('The PDF viewer could not be loaded. Check your internet connection and try again.')); };
+    document.head.appendChild(sc);
+  });
+  return __pdfjsP;
+}
+function bvSniff_(u8){
+  if(u8[0]===0x25 && u8[1]===0x50 && u8[2]===0x44 && u8[3]===0x46) return 'application/pdf';
+  if(u8[0]===0xFF && u8[1]===0xD8) return 'image/jpeg';
+  if(u8[0]===0x89 && u8[1]===0x50) return 'image/png';
+  if(u8[0]===0x52 && u8[1]===0x49 && u8[8]===0x57) return 'image/webp';
+  return '';
+}
+/* Returns { bytes:Uint8Array, mime, name }. Tries the Supabase safety copy first, then Google Drive. */
+async function bvFetch_(url, dlUrl){
+  const tries = [];
+  const sbRe = /\/storage\/v1\/object\/public\//;
+  if(dlUrl && sbRe.test(dlUrl)) tries.push({ k:'sb', u:dlUrl });
+  const base = photoBaseFor(url), id = photoFileId(url);
+  if(base && id) tries.push({ k:'dr', u:`${base}?action=photojson&fileId=${encodeURIComponent(id)}` });
+  if(!tries.length && sbRe.test(String(url||''))) tries.push({ k:'sb', u:url });
+  let lastErr = '';
+  for(const t of tries){
+    try{
+      const r = await fetch(t.u);
+      if(t.k==='sb'){
+        if(!r.ok) throw new Error('HTTP ' + r.status);
+        const bytes = new Uint8Array(await r.arrayBuffer());
+        let name = ''; try{ name = decodeURIComponent(t.u.split('?')[0].split('/').pop()); }catch(e){}
+        return { bytes, mime: bvSniff_(bytes) || r.headers.get('content-type') || 'application/octet-stream', name };
+      }
+      const j = await r.json();
+      if(!j.ok) throw new Error(j.error || 'Not found');
+      const bin = atob(j.base64), bytes = new Uint8Array(bin.length);
+      for(let i=0;i<bin.length;i++) bytes[i] = bin.charCodeAt(i);
+      return { bytes, mime: bvSniff_(bytes) || j.mime || 'application/octet-stream', name: j.name || '' };
+    }catch(e){ lastErr = String(e.message || e); }
+  }
+  throw new Error(lastErr || 'This file is not available.');
+}
+
+function openBillViewer(o){
+  o = o || {};
+  const old = document.getElementById('bvOverlay'); if(old) old.remove();
+  const isAdmin = !!(getSession()||{}).superAdmin;     // replacing a bill copy is a Super Admin action
+  const ov = document.createElement('div'); ov.id = 'bvOverlay'; ov.className = 'bv-ov';
+  ov.setAttribute('role','dialog'); ov.setAttribute('aria-modal','true'); ov.setAttribute('aria-label','Bill copy');
+  ov.innerHTML = `
+    <div class="bv-bar">
+      <div class="bv-title"><b>${esc(o.title||'Bill copy')}</b><span id="bvSub">${esc(o.sub||'')}</span></div>
+      <div class="bv-tools">
+        <div class="bv-pill" id="bvZoomGrp">
+          <button type="button" id="bvZo" title="Zoom out (−)" aria-label="Zoom out">−</button>
+          <span id="bvZv">100%</span>
+          <button type="button" id="bvZi" title="Zoom in (+)" aria-label="Zoom in">+</button>
+          <button type="button" id="bvFit" title="Fit to screen (0)">Fit</button>
+        </div>
+        <button type="button" class="bv-btn" id="bvRot" title="Rotate (R)" style="display:none;">⟳ Rotate</button>
+        <button type="button" class="bv-btn" id="bvDl" title="Save a copy of this file" disabled>⬇ Download</button>
+        ${isAdmin && o.uid ? '<button type="button" class="bv-btn" id="bvRep" title="Super Admin: replace this bill copy with the correct file (a reason is required)">⇄ Replace</button>' : ''}
+        <button type="button" class="bv-x" id="bvX" title="Close (Esc)" aria-label="Close">✕</button>
+      </div>
+    </div>
+    <div class="bv-stage" id="bvStage" tabindex="0"><div class="bv-load" id="bvLoad"><i></i><span>Loading bill copy…</span></div></div>
+    <div class="bv-foot">Scroll to move · Ctrl + scroll or + / − to zoom · drag to pan · Esc to close</div>`;
+  document.body.appendChild(ov);
+  const prevOverflow = document.body.style.overflow; document.body.style.overflow = 'hidden';
+  const $$ = id => ov.querySelector('#'+id);
+  const stage = $$('bvStage');
+  let zoom = 1, rot = 0, kind = '', file = null, objUrl = '', pdf = null, token = 0, closed = false, imgEl = null, wrap = null;
+
+  function close(){
+    if(closed) return; closed = true;
+    document.removeEventListener('keydown', onKey, true);
+    try{ if(objUrl) URL.revokeObjectURL(objUrl); }catch(e){}
+    try{ if(pdf && pdf.destroy) pdf.destroy(); }catch(e){}
+    document.body.style.overflow = prevOverflow; ov.remove();
+  }
+  function setZoomLabel(){ $$('bvZv').textContent = Math.round(zoom*100) + '%'; }
+  function layoutImage(){
+    if(!imgEl) return;
+    const nw = imgEl.naturalWidth, nh = imgEl.naturalHeight; if(!nw) return;
+    const swap = (rot % 180) !== 0, dw = swap ? nh : nw, dh = swap ? nw : nh;
+    const fit = Math.min((stage.clientWidth - 48) / dw, (stage.clientHeight - 48) / dh, 2.5);
+    const w = nw * fit * zoom, h = nh * fit * zoom, W = swap ? h : w, H = swap ? w : h;
+    wrap.style.width = W + 'px'; wrap.style.height = H + 'px';
+    imgEl.style.width = w + 'px'; imgEl.style.height = h + 'px';
+    imgEl.style.transform = `translate(-50%,-50%) rotate(${rot}deg)`;
+    setZoomLabel();
+  }
+  async function renderPdf(){
+    if(!pdf) return; const my = ++token;
+    const first = await pdf.getPage(1), vp1 = first.getViewport({ scale:1 });
+    const fitW = Math.max(280, Math.min(stage.clientWidth - 32, 980));
+    const cssScale = (fitW / vp1.width) * zoom, dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    const keepTop = stage.scrollTop / Math.max(1, stage.scrollHeight);
+    wrap.innerHTML = '';
+    const holders = [];
+    for(let p=1; p<=pdf.numPages; p++){
+      const pg = p===1 ? first : await pdf.getPage(p), vp = pg.getViewport({ scale: cssScale });
+      const box = document.createElement('div'); box.className = 'bv-page'; box.style.width = vp.width + 'px'; box.style.height = vp.height + 'px';
+      const cv = document.createElement('canvas'); cv.width = Math.floor(vp.width * dpr); cv.height = Math.floor(vp.height * dpr); cv.style.width = vp.width + 'px'; cv.style.height = vp.height + 'px';
+      box.appendChild(cv); wrap.appendChild(box); holders.push({ pg, cv, vp });
+      if(my !== token) return;
+    }
+    stage.scrollTop = keepTop * stage.scrollHeight; setZoomLabel();
+    for(const h of holders){
+      if(my !== token) return;
+      await h.pg.render({ canvasContext: h.cv.getContext('2d'), viewport: h.pg.getViewport({ scale: cssScale * dpr }) }).promise;
+    }
+    if(pdf.numPages > 1) $$('bvSub').textContent = (o.sub ? o.sub + ' · ' : '') + pdf.numPages + ' pages';
+  }
+  let zt = null;
+  function applyZoom(z){
+    zoom = Math.max(0.3, Math.min(6, Math.round(z*100)/100));
+    if(kind === 'image'){ layoutImage(); } else if(kind === 'pdf'){ setZoomLabel(); clearTimeout(zt); zt = setTimeout(()=>renderPdf().catch(()=>{}), 140); }
+  }
+  function onKey(e){
+    if(e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); close(); return; }
+    if(e.key === '+' || e.key === '=') { e.preventDefault(); applyZoom(zoom * 1.25); }
+    else if(e.key === '-' || e.key === '_') { e.preventDefault(); applyZoom(zoom / 1.25); }
+    else if(e.key === '0') { e.preventDefault(); applyZoom(1); }
+    else if((e.key === 'r' || e.key === 'R') && kind === 'image') { rot = (rot + 90) % 360; layoutImage(); }
+  }
+  document.addEventListener('keydown', onKey, true);
+  $$('bvX').onclick = close;
+  ov.addEventListener('mousedown', e=>{ if(e.target === ov) close(); });
+  $$('bvZi').onclick = ()=>applyZoom(zoom * 1.25);
+  $$('bvZo').onclick = ()=>applyZoom(zoom / 1.25);
+  $$('bvFit').onclick = ()=>applyZoom(1);
+  $$('bvRot').onclick = ()=>{ rot = (rot + 90) % 360; layoutImage(); };
+  const rep = ov.querySelector('#bvRep');
+  if(rep) rep.onclick = ()=>{
+    const uid = o.uid; close();
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*,application/pdf'; inp.style.display = 'none';
+    inp.addEventListener('change', ()=>{
+      const f = inp.files && inp.files[0]; inp.remove(); if(!f) return;
+      const bill = msFindBill_(uid);
+      if(!bill){ toast('This bill was not found in the list — please Sync and try again', 'err'); return; }
+      msAttachFlow(bill, f, { replace:true });
+    });
+    document.body.appendChild(inp); inp.click();
+  };
+  /* wheel: Ctrl/⌘ + scroll zooms, plain scroll moves */
+  stage.addEventListener('wheel', e=>{ if(e.ctrlKey || e.metaKey){ e.preventDefault(); applyZoom(zoom * (e.deltaY < 0 ? 1.12 : 1/1.12)); } }, { passive:false });
+  /* drag to pan */
+  let drag = null;
+  stage.addEventListener('pointerdown', e=>{ if(e.button !== 0 || e.target.closest('button')) return; drag = { x:e.clientX, y:e.clientY, sl:stage.scrollLeft, st:stage.scrollTop }; stage.classList.add('bv-grab'); });
+  window.addEventListener('pointermove', e=>{ if(!drag) return; stage.scrollLeft = drag.sl - (e.clientX - drag.x); stage.scrollTop = drag.st - (e.clientY - drag.y); });
+  window.addEventListener('pointerup', ()=>{ drag = null; stage.classList.remove('bv-grab'); });
+  stage.addEventListener('dblclick', ()=>applyZoom(zoom > 1.01 ? 1 : 2.5));
+  let rt = null; window.addEventListener('resize', ()=>{ if(closed) return; clearTimeout(rt); rt = setTimeout(()=>{ if(kind==='image') layoutImage(); else if(kind==='pdf') renderPdf().catch(()=>{}); }, 200); });
+
+  function showError(msg){
+    stage.innerHTML = `<div class="bv-err"><div class="bv-err-ic">!</div><b>This bill copy could not be opened</b><p>${esc(msg)}</p>
+      <div class="bv-err-act">${o.url && safeHref(o.url) !== '#' ? `<a class="bv-btn" href="${esc(photoBestUrl(o.url, o.dl))}" target="_blank" rel="noopener">Open original</a>` : ''}<button type="button" class="bv-btn" id="bvRetry">Try again</button></div></div>`;
+    const rb = stage.querySelector('#bvRetry'); if(rb) rb.onclick = ()=>{ stage.innerHTML = '<div class="bv-load"><i></i><span>Loading bill copy…</span></div>'; go(); };
+  }
+  async function go(){
+    try{
+      file = await bvFetch_(o.url, o.dl);
+      if(closed) return;
+      const blob = new Blob([file.bytes], { type: file.mime });
+      objUrl = URL.createObjectURL(blob);
+      const dl = $$('bvDl'); dl.disabled = false;
+      const fname = file.name || ('Bill_copy' + (file.mime === 'application/pdf' ? '.pdf' : '.jpg'));
+      dl.onclick = ()=>{ const a = document.createElement('a'); a.href = objUrl; a.download = fname; document.body.appendChild(a); a.click(); a.remove(); };
+      stage.innerHTML = ''; wrap = document.createElement('div');
+      if(file.mime === 'application/pdf'){
+        kind = 'pdf'; wrap.className = 'bv-pdf'; stage.appendChild(wrap);
+        const lib = await loadPdfJs_(); if(closed) return;
+        pdf = await lib.getDocument({ data: file.bytes.slice() }).promise;
+        if(closed) return; await renderPdf();
+      } else if(/^image\//.test(file.mime)){
+        kind = 'image'; wrap.className = 'bv-img'; imgEl = new Image(); imgEl.alt = 'Bill copy'; imgEl.draggable = false;
+        wrap.appendChild(imgEl); stage.appendChild(wrap); $$('bvRot').style.display = '';
+        await new Promise((ok, bad)=>{ imgEl.onload = ok; imgEl.onerror = ()=>bad(new Error('The image could not be displayed.')); imgEl.src = objUrl; });
+        layoutImage();
+      } else { throw new Error('This file type cannot be previewed. Use Download to save it.'); }
+      stage.focus({ preventScroll:true });
+    }catch(e){ if(!closed) showError(String(e && e.message || e)); }
+  }
+  go();
+}
+function msFindBill_(uid){
+  const src = [window.__mvAllRows, window.__myAllRows, MS.rows, (getSession()||{}).role==='Admin' ? AdminStore.rows : null].filter(Boolean);
+  for(const arr of src){ const b = msBills(arr.filter(r=>r.BillUID===uid))[0]; if(b) return b; }
+  return null;
+}
+document.addEventListener('click', ev=>{
+  const a = ev.target.closest && ev.target.closest('a.bill-copy-link[data-bv-url]'); if(!a) return;
+  if(ev.button !== 0 || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey) return;     // let "open in new tab" shortcuts work
+  ev.preventDefault();
+  openBillViewer({ url:a.dataset.bvUrl, dl:a.dataset.bvDl||'', uid:a.dataset.bvUid||'', title:a.dataset.bvTitle||'Bill copy', sub:a.dataset.bvSub||'' });
+});
+/* Super Admin: replace a wrongly attached bill copy straight from the table */
+document.addEventListener('click', ev=>{
+  const b = ev.target.closest && ev.target.closest('[data-replace-uid]'); if(!b) return;
+  if(!(getSession()||{}).superAdmin){ toast('Only a Super Admin can replace a bill copy', 'err'); return; }
+  const uid = b.dataset.replaceUid;
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*,application/pdf'; inp.style.display = 'none';
+  inp.addEventListener('change', ()=>{
+    const f = inp.files && inp.files[0]; inp.remove(); if(!f) return;
+    const bill = msFindBill_(uid);
+    if(!bill){ toast('This bill was not found in the list — please Sync and try again', 'err'); return; }
+    msAttachFlow(bill, f, { replace:true });
+  });
+  document.body.appendChild(inp); inp.click();
+});
+
 function billCopyLinkCell(r){
   if(!r.BillCopyURL) return r.BillUID ? `<button class="btn small accent" data-attach-uid="${esc(r.BillUID)}" title="Attach the bill copy (it cannot be changed once attached)">📎 Attach</button>` : '<span class="small-muted">—</span>';
   // The viewer page (opened in a new tab) has its own visible download link
@@ -2223,7 +2490,8 @@ function billCopyLinkCell(r){
   // HTML wrapper page itself, since Apps Script can only ever hand back
   // HTML/text from a Web App, never a raw file, so there's only one link
   // now rather than a separate (and broken) direct-download one.
-  return `<a href="${esc(photoBestUrl(r.BillCopyURL, r.BillCopyDownloadURL))}" target="_blank" rel="noopener" class="bill-copy-link">📷 View</a>`;
+  const _bvSub = ['Bill '+(r.BillNo||'—'), r.BillDate||'', r.AuditorName?('Auditor: '+r.AuditorName):''].filter(Boolean).join(' · ');
+  return `<a href="${esc(photoBestUrl(r.BillCopyURL, r.BillCopyDownloadURL))}" target="_blank" rel="noopener" class="bill-copy-link" data-bv-url="${esc(r.BillCopyURL)}" data-bv-dl="${esc(r.BillCopyDownloadURL||'')}" data-bv-uid="${esc(r.BillUID||'')}" data-bv-title="${esc([r.DBName, r.Retailer].filter(Boolean).join(' — ')||'Bill copy')}" data-bv-sub="${esc(_bvSub)}">📷 View</a>${(getSession()||{}).superAdmin && r.BillUID ? ` <button type="button" class="bc-rep" data-replace-uid="${esc(r.BillUID)}" title="Super Admin: replace this bill copy (reason required)">⇄</button>` : ''}`;
 }
 function renderSubmissionsTable(rows){
   const content = $('#subInner');
@@ -3009,6 +3277,54 @@ function stampBillPhotoFooter(dataUrl, footerLines){
     img.onerror = reject; img.src = dataUrl;
   });
 }
+
+/* Footer stamp for PDF bill copies (photos get theirs from stampBillPhotoFooter). Adds the same dark info strip under
+   every page, using pdf-lib. Returns a base64 string; throws if the PDF cannot be stamped (the caller then keeps the PDF as it is). */
+let __pdfLibP = null;
+function loadPdfLib_(){
+  if(window.PDFLib) return Promise.resolve(window.PDFLib);
+  if(__pdfLibP) return __pdfLibP;
+  __pdfLibP = new Promise((ok, bad)=>{
+    const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js';
+    sc.onload = ()=>ok(window.PDFLib); sc.onerror = ()=>{ __pdfLibP = null; bad(new Error('PDF tools could not be loaded')); };
+    document.head.appendChild(sc);
+  });
+  return __pdfLibP;
+}
+async function stampBillPdfFooter(arrayBuffer, footerLines){
+  const L = await loadPdfLib_();
+  const src = await L.PDFDocument.load(arrayBuffer);
+  const srcPages = src.getPages();
+  if(!srcPages.length) throw new Error('Empty PDF');
+  if(srcPages.some(p=>p.getRotation().angle % 360 !== 0)) throw new Error('Rotated pages');
+  const out = await L.PDFDocument.create();
+  const font = await out.embedFont(L.StandardFonts.Helvetica), bold = await out.embedFont(L.StandardFonts.HelveticaBold);
+  const clean = t=>String(t||'').replace(/₹/g,'Rs.').replace(/⚠/g,'').replace(/[^\x20-\x7E\u2013\u2014]/g,'?').replace(/\s+/g,' ').trim();
+  const emb = await out.embedPages(srcPages);
+  emb.forEach(e=>{
+    const w = e.width, h = e.height;
+    const fs = Math.max(8, Math.min(13, w/58)), lh = fs*1.45, pad = fs*1.1;
+    const wrapped = [];
+    footerLines.forEach((ln, k)=>{
+      const f = k===0 ? bold : font; let cur = '';
+      clean(ln).split(' ').forEach(wd=>{
+        const t = cur ? cur+' '+wd : wd;
+        if(f.widthOfTextAtSize(t, fs) > w - pad*2 && cur){ wrapped.push({ t:cur, b:k===0 }); cur = wd; } else cur = t;
+      });
+      if(cur) wrapped.push({ t:cur, b:k===0 });
+    });
+    const fh = pad*2 + wrapped.length*lh;
+    const page = out.addPage([w, h + fh]);
+    page.drawPage(e, { x:0, y:fh });
+    page.drawRectangle({ x:0, y:0, width:w, height:fh, color:L.rgb(0.04,0.04,0.06) });
+    let y = fh - pad - fs;
+    wrapped.forEach(l=>{ page.drawText(l.t, { x:pad, y, size:fs, font:l.b?bold:font, color:L.rgb(1,1,1) }); y -= lh; });
+  });
+  const bytes = await out.save();
+  if(bytes.length > 9.5*1024*1024) throw new Error('Stamped PDF is too large');
+  let bin = ''; for(let i=0;i<bytes.length;i+=0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i+0x8000));
+  return btoa(bin);
+}
 function fileSafe(s, max){ return String(s||'').trim().replace(/[^A-Za-z0-9]+/g,'_').replace(/^_+|_+$/g,'').slice(0,max||30) || 'NA'; }
 // One bill = all its product lines. Same verdict rule as Rate Ledger's billInvoicingLabel.
 function msBillVerdict(lines){
@@ -3155,7 +3471,8 @@ function paintMissing(){
     msAttachFlow(bill, file);
   });
 }
-async function msAttachFlow(bill, file){
+async function msAttachFlow(bill, file, opt){
+  const replace = !!(opt && opt.replace);
   const s = getSession();
   const isImage = /^image\//.test(file.type) || /\.(jpe?g|png|webp|heic)$/i.test(file.name);
   const isPdf = /pdf$/i.test(file.type) || /\.pdf$/i.test(file.name);
@@ -3165,37 +3482,47 @@ async function msAttachFlow(bill, file){
   const ext = isImage ? 'jpg' : 'pdf';
   const savedName = msFileName(bill, v.label, ext);
   const folderName = (bill.verifier || String(s.name||'')).toUpperCase() || 'UNASSIGNED';
-  let dataUrl, mime;
+  let dataUrl, mime, pdfStamped = false;
   try{
     if(isImage){
       const base = await downscaleImage(file, 1100, 0.78);
       try{ dataUrl = await stampBillPhotoFooter(base, msFooterLines(bill, v.label, v.amt, savedName)); }catch(e){ dataUrl = base; }
       mime = 'image/jpeg';
     } else {
-      dataUrl = await new Promise((res, rej)=>{ const r=new FileReader(); r.onload=ev=>res(ev.target.result); r.onerror=rej; r.readAsDataURL(file); });
       mime = 'application/pdf';
+      const buf = await file.arrayBuffer();
+      try{ dataUrl = 'data:application/pdf;base64,' + await stampBillPdfFooter(buf, msFooterLines(bill, v.label, v.amt, savedName)); pdfStamped = true; }
+      catch(e){
+        dataUrl = await new Promise((res, rej)=>{ const r=new FileReader(); r.onload=ev=>res(ev.target.result); r.onerror=rej; r.readAsDataURL(file); });
+      }
     }
   }catch(e){ toast('Could not read this file', 'err'); return; }
   const ov = document.createElement('div');
   ov.style.cssText = 'position:fixed;inset:0;background:rgba(10,10,15,.6);z-index:300;display:flex;align-items:center;justify-content:center;padding:16px;';
   ov.innerHTML = `<div class="card" style="background:var(--panel);border-radius:12px;max-width:520px;width:100%;max-height:92vh;overflow:auto;padding:18px;">
-    <h3 style="margin-bottom:8px;">Attach this bill copy?</h3>
+    <h3 style="margin-bottom:8px;">${replace?'Replace this bill copy?':'Attach this bill copy?'}</h3>
     <div style="font-size:12px;color:var(--ink-soft);margin-bottom:8px;">${esc(bill.dbName)} — ${esc(bill.retailer)} | Bill ${esc(bill.billNo)} | ${esc(bill.billDate)}</div>
-    ${isImage ? `<img src="${dataUrl}" style="width:100%;border-radius:8px;border:1px solid var(--edge);">` : `<div class="empty-state">📄 ${esc(file.name)}</div>`}
+    ${isImage ? `<img src="${dataUrl}" style="width:100%;border-radius:8px;border:1px solid var(--edge);">` : `<div class="empty-state">📄 ${esc(file.name)}<br><span style="font-size:11.5px;">${pdfStamped?'✔ Footer stamp added to every page':'⚠ The footer stamp could not be added to this PDF — it will be saved as it is'}</span></div>`}
     <div style="font-size:12px;margin:10px 0;word-break:break-all;"><b>File:</b> ${esc(savedName)}<br><b>Folder:</b> ${esc(folderName)}</div>
-    <div style="font-size:12px;background:#fff4e5;border:1px solid #f0c27b;border-radius:8px;padding:8px 10px;margin-bottom:12px;">⚠ Once attached, this copy <b>cannot be changed or replaced</b>. Please make sure this is the correct bill.</div>
-    <div style="display:flex;gap:8px;justify-content:flex-end;"><button class="btn" id="msCancel">Cancel</button><button class="btn accent" id="msConfirm">✔ Confirm & Attach</button></div></div>`;
+    <div style="font-size:12px;background:#fff4e5;border:1px solid #f0c27b;border-radius:8px;padding:8px 10px;margin-bottom:12px;">${replace?'⚠ The bill copy currently linked to this bill will be <b>replaced by this file</b> everywhere in the Dashboard. The old file stays in Drive. Please make sure this is the correct bill.':'⚠ Once attached, this copy <b>cannot be changed or replaced</b> by the auditor. Please make sure this is the correct bill.'}</div>
+    ${replace?`<div style="margin-bottom:12px;"><label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Reason for replacing <span style="color:var(--danger);">*</span></label>
+      <input id="msReason" type="text" maxlength="200" placeholder="e.g. Wrong invoice attached by mistake" style="width:100%;padding:9px 10px;border:1px solid var(--edge);border-radius:8px;font:inherit;font-size:13px;">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">${['Wrong invoice attached','Attached to the wrong bill','Photo not clear','Page missing in the copy'].map(t=>`<button type="button" class="btn small" data-msreason="${esc(t)}" style="font-size:11px;">${esc(t)}</button>`).join('')}</div></div>`:''}
+    <div style="display:flex;gap:8px;justify-content:flex-end;"><button class="btn" id="msCancel">Cancel</button><button class="btn accent" id="msConfirm">${replace?'✔ Confirm & Replace':'✔ Confirm & Attach'}</button></div></div>`;
   document.body.appendChild(ov);
   $('#msCancel').onclick = ()=>ov.remove();
+  ov.querySelectorAll('[data-msreason]').forEach(b=>b.onclick = ()=>{ const i = ov.querySelector('#msReason'); if(i){ i.value = b.dataset.msreason; i.focus(); } });
   $('#msConfirm').onclick = async ()=>{
+    let reason = '';
+    if(replace){ reason = String((ov.querySelector('#msReason')||{}).value||'').trim(); if(reason.length < 3){ toast('Please give a reason for replacing the bill copy', 'err'); const ri = ov.querySelector('#msReason'); if(ri) ri.focus(); return; } }
     const btn = $('#msConfirm'); btn.disabled = true; btn.textContent = 'Uploading…'; $('#msCancel').disabled = true;
     let res;
-    try{ res = await supaUploadBillCopy(s, bill.uid, savedName, mime, dataUrl.split(',')[1]||'', folderName); }
+    try{ res = await supaUploadBillCopy(s, bill.uid, savedName, mime, dataUrl.split(',')[1]||'', folderName, replace ? { replaceReason: reason } : null); }
     catch(e){ res = { ok:false, error:String(e.message||e) }; }
-    if(!res.ok){ toast('Could not attach: ' + (res.error||'error'), 'err'); btn.disabled=false; btn.textContent='✔ Retry'; $('#msCancel').disabled=false; return; }
+    if(!res.ok){ toast((replace?'Could not replace: ':'Could not attach: ') + (res.error||'error'), 'err'); btn.disabled=false; btn.textContent='✔ Retry'; $('#msCancel').disabled=false; return; }
     ov.remove();
     if(res.alreadyAttached){ toast('This bill already had a copy attached — nothing was changed.', 'err'); }
-    else toast('Bill copy attached ✔', 'ok');
+    else toast(replace?'Bill copy replaced ✔':'Bill copy attached ✔', 'ok');
     bill.lines.forEach(r=>{ if(!res.alreadyAttached){ r.BillCopyURL = res.url; r.BillCopyDownloadURL = res.dl || res.url; } });
     if(s.role==='Admin' && !res.alreadyAttached){ try{ await asPersist(bill.lines.filter(r=>r._k)); }catch(e){} }
     msClearCaches();
@@ -3320,6 +3647,19 @@ async function renderDeletedLog(){
     <tbody>${rows.map(r=>{ const d=r.data||{}; return `<tr><td>${esc(formatISTDateTime(r.deletedAt))}</td><td>${esc(r.deletedBy)}</td><td>${esc(r.reason)}</td><td>${esc(d.AuditorName||r.auditorCode||'')}</td><td>${esc(r.verifiedBy||'')}</td><td>${esc(d.DBName||'')}</td><td>${esc(d.Retailer||'')}</td><td>${esc(d.BillNo||'')}</td><td>${esc(d.BillDate||'')}</td><td>${esc(d.ProductName||r.productCode||'')}</td><td>${statusBadge(d.Status)}</td><td>${r.hadPhoto ? (r.photoPending ? '<span class="small-muted">⏳ pending</span>' : '✔ removed') : '—'}</td><td>${r.archivePending ? '<span class="small-muted">⏳ pending</span>' : '✔'}</td></tr>`; }).join('')}</tbody></table></div>`
     : '<div class="empty-state">Nothing has been deleted yet.</div>';
   const pb = $('#dlPurge'); if(pb) pb.onclick = async ()=>{ pb.disabled = true; await sdPurgeNow(); renderDeletedLog(); };
+  /* Replaced bill copies (who, when, why) */
+  try{
+    const rr = await backendGet({ action:'replacedlist', code:s.code, pin:s.pin });
+    if(ACTIVE_TAB!=='deleted' || !rr || !rr.ok) return;
+    const rl = rr.rows || [];
+    const host = $('#dlBody'); if(!host) return;
+    host.insertAdjacentHTML('beforeend', `<div style="margin-top:26px;"><h3 style="margin:0 0 4px;font-size:15px;">Replaced bill copies</h3>
+      <div class="small-muted" style="margin-bottom:10px;">Every time a Super Admin replaced a wrongly attached invoice — newest first. The old file is kept in Drive.</div>
+      ${rl.length ? `<div class="table-wrap"><table><thead><tr>${['Replaced at','Replaced by','Reason','Distributor','Retailer','Bill No','Bill Date','Old copy','New copy'].map(h=>`<th>${h}</th>`).join('')}</tr></thead>
+      <tbody>${rl.map(r=>`<tr><td>${esc(formatISTDateTime(r.replacedAt))}</td><td>${esc(r.replacedBy)}</td><td>${esc(r.reason)}</td><td>${esc(r.dbName||'')}</td><td>${esc(r.retailer||'')}</td><td>${esc(r.billNo||'')}</td><td>${esc(r.billDate||'')}</td>
+        <td>${r.oldUrl ? `<a class="bill-copy-link" href="${esc(safeHref(photoViewUrl(r.oldUrl)))}" data-bv-url="${esc(r.oldUrl)}" data-bv-title="Old copy — ${esc(r.dbName||'')}" data-bv-sub="Replaced ${esc(formatISTDateTime(r.replacedAt))}" target="_blank" rel="noopener">View old</a>` : '—'}</td>
+        <td>${r.newUrl ? `<a class="bill-copy-link" href="${esc(safeHref(photoViewUrl(r.newUrl)))}" data-bv-url="${esc(r.newUrl)}" data-bv-title="Current copy — ${esc(r.dbName||'')}" data-bv-sub="Replaced ${esc(formatISTDateTime(r.replacedAt))}" target="_blank" rel="noopener">View new</a>` : '—'}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty-state">No bill copy has been replaced yet.</div>'}</div>`);
+  }catch(e){}
 }
 
 /* ==================== BOOT ==================== */
