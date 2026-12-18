@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src https://fonts.gstatic.com https://cdnjs.cloudflare.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co https://script.google.com https://script.googleusercontent.com https://cdnjs.cloudflare.com; worker-src blob: https://cdnjs.cloudflare.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src https://fonts.gstatic.com https://cdnjs.cloudflare.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co https://script.google.com https://script.googleusercontent.com https://cdnjs.cloudflare.com; worker-src blob: https://cdnjs.cloudflare.com; object-src blob:; frame-src blob:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <script>/* anti-clickjacking: this page must not be shown inside another site's frame */
 if(window.top!==window.self){ try{ document.documentElement.style.display='none'; window.top.location=window.self.location; }catch(e){} }</script>
@@ -217,6 +217,17 @@ td.num{font-family:var(--font-mono);text-align:right;}
 .sub-dl-row .field{min-width:170px;}
 .sub-dl-btn{background:var(--ink);color:#fff;border-color:var(--ink);padding:10px 18px;}
 .sub-dl-btn:hover:not(:disabled){background:#2a2c35;}
+.sub-pr-row{margin-top:12px;padding-top:12px;border-top:1px dashed var(--edge);}
+.bp-ov{position:fixed;inset:0;z-index:420;background:rgba(10,10,15,.6);display:flex;align-items:center;justify-content:center;padding:16px;}
+.bp-card{background:var(--panel);border-radius:14px;max-width:520px;width:100%;max-height:92vh;overflow:auto;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.35);}
+.bp-card h3{margin:0 0 14px;font-size:17px;}
+.bp-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px;}
+.bp-grid div{background:var(--panel-2);border-radius:10px;padding:12px;text-align:center;}
+.bp-grid b{display:block;font-size:22px;font-variant-numeric:tabular-nums;}
+.bp-grid span{font-size:11.5px;color:var(--ink-soft);}
+.bp-notes{margin:0 0 14px;padding-left:18px;font-size:12.5px;color:var(--ink-soft);line-height:1.6;}
+.bp-fail{font-size:12px;background:var(--danger-soft);border:1px solid rgba(214,35,75,.3);border-radius:8px;padding:8px 10px;margin-bottom:14px;color:var(--ink);}
+.bp-act{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;}
 .sub-dl-btn:disabled{background:var(--panel-3);color:var(--ink-faint);border-color:var(--edge);cursor:not-allowed;}
 .sub-export .btn{padding:10px 18px;}
 @media (max-width:900px){.sub-filters{grid-template-columns:1fr 1fr;}.sub-search{grid-column:1 / -1;}.sub-actions{flex-direction:column;align-items:stretch;}}
@@ -395,7 +406,7 @@ tr.rep-row td{background:#faf6ff;}
 // Bump this on every delivered file so the running app itself shows which
 // build is loaded — matches the same badge pattern in Rate Ledger, so a
 // screenshot of either app always confirms which version is actually open.
-const APP_VERSION = 'v52';
+const APP_VERSION = 'v55';
 /* ==================== SUPABASE BACKEND ====================
    Same action names the app has always used (login / submit / mydata / syncdata …) — each one is
    now a single fast call to a Postgres function (rl_*) on Supabase. Photos go straight to Supabase
@@ -433,6 +444,12 @@ function photoViewUrl(url){
 }
 /* Which link to open: the LATEST photos have a safety copy in Supabase Storage (fast, independent of Google);
    everything else (and any photo whose Supabase copy was trimmed) opens from Google Drive. */
+/* Link written into Excel reports: the FAST Supabase copy (opens at once in the browser's own viewer) whenever one exists —
+   i.e. the latest photos; older bills fall back to the Google Drive viewer page. */
+function photoExcelLink(url, dlUrl){
+  const best = photoBestUrl(url, dlUrl);
+  return best && best !== '#' ? best : photoViewUrl(url);
+}
 function photoBestUrl(url, dlUrl){
   if(dlUrl && /\/storage\/v1\/object\/public\//.test(dlUrl)) return safeHref(dlUrl);
   return safeHref(photoViewUrl(url));
@@ -1820,6 +1837,11 @@ async function renderSubmissions(){
           <div class="field"><label>Folders</label><select id="subPhotoFolder"><option value="auditor">By auditor</option><option value="db">By distributor</option></select></div>
           <button class="btn sub-dl-btn" id="subExportPhotos" disabled>Download invoices (ZIP)</button>
         </div>
+        <div class="sub-dl-row sub-pr-row">
+          <div class="field"><label>Print on${sdTip_('Both sides: every bill starts on a fresh sheet (a blank back side is added after a bill with an odd number of pages), so two bills never share one sheet. One side: pages print back to back.')}</label><select id="subPrintSides"><option value="duplex">Both sides (two-sided)</option><option value="single">One side</option></select></div>
+          <div class="field"><label>FieldAudit PDFs${sdTip_('FieldAudit exports have 3 pages: the audit summary, the outlet photo and the bill. Choose "Bill page only" to print just the bill and save paper.')}</label><select id="subPrintFa"><option value="bill">Bill page only</option><option value="all">All pages</option></select></div>
+          <button class="btn" id="subPrintBills" disabled>🖨 Print invoices</button>
+        </div>
       </div>
       <div class="sub-export">
         <div class="sub-dl-title">Excel report <span>current filtered table</span></div>
@@ -2034,7 +2056,7 @@ async function exportNoticeExcel(){
     {h:'Distributor: bills', w:12, f:r=>r._dbBills}, {h:'Distributor: total (₹)', w:15, f:r=>r._dbAmt, n:'#,##0.00'},
     {h:'Also last month?', w:16, f:r=>r._prev ? 'YES — repeat' : 'No', rep:true}, {h:'Last month: bills', w:12, f:r=>r._prev ? r._prev.bills : null}, {h:'Last month: total (₹)', w:15, f:r=>r._prev ? r._prev.amt : null, n:'#,##0.00'}, {h:'Last month: worst %', w:13, f:r=>r._prev ? r._prev.worstPct/100 : null, n:'0.0%'},
     {h:'Collected By', w:20, f:r=>r.AuditorName}, {h:'Verified By', w:20, f:r=>r.VerifiedBy}, {h:'Submission Date', w:14, f:r=>normalizeDMYDisplay(r.SubmissionDate)},
-    {h:'Bill Copy', w:14, f:r=>r.BillCopyURL ? {text:'View photo', hyperlink:photoViewUrl(r.BillCopyURL)} : 'Not attached', link:true }
+    {h:'Bill Copy', w:14, f:r=>r.BillCopyURL ? {text:'View photo', hyperlink:photoExcelLink(r.BillCopyURL, r.BillCopyDownloadURL)} : 'Not attached', link:true }
   ];
   ws.columns = cols.map(c=>({width:c.w}));
   ws.mergeCells(1,1,1,cols.length);
@@ -2080,7 +2102,7 @@ async function exportNoticeExcel(){
       ['Worst bill: Bill No',14,r=>r._prev.worst.BillNo],['Bill Date',12,r=>normalizeDMYDisplay(r._prev.worst.BillDate)],['Retailer / Outlet',26,r=>r._prev.worst.Retailer],
       ['Product',32,r=>r._prev.worst.ProductName],['Company Rate (₹/kg)',14,r=>Number(r._prev.worst.CompanyRate)||null,'#,##0.00'],['Invoice Rate (₹/kg)',14,r=>Number(r._prev.worst.InvoiceRate)||null,'#,##0.00'],
       ['Variance %',11,r=>{ const x=Number(r._prev.worst.VariancePct); return isNaN(x)?null:x/100; },'+0.0%;-0.0%'],['Amount on that line (₹)',16,r=>subLineAmt_(r._prev.worst),'#,##0.00'],
-      ['This month: variance %',14,r=>{ const x=subAbsPct_(r); return x==null?null:x/100; },'0.0%'],['Bill Copy (last month)',16,r=>r._prev.worst.BillCopyURL ? {text:'View photo', hyperlink:photoViewUrl(r._prev.worst.BillCopyURL)} : 'Not attached']];
+      ['This month: variance %',14,r=>{ const x=subAbsPct_(r); return x==null?null:x/100; },'0.0%'],['Bill Copy (last month)',16,r=>r._prev.worst.BillCopyURL ? {text:'View photo', hyperlink:photoExcelLink(r._prev.worst.BillCopyURL, r._prev.worst.BillCopyDownloadURL)} : 'Not attached']];
     wl.columns = lc.map(c=>({width:c[1]}));
     wl.mergeCells(1,1,1,lc.length);
     wl.getCell(1,1).value = `DISTRIBUTORS ALSO IN ${word} LAST MONTH`;
@@ -2633,7 +2655,7 @@ async function exportProExcel(rows, filenamePrefix, viewLabel){
       if(DATE_DISPLAY_FIELDS.includes(c.key) && v) v = normalizeDMYDisplay(v);
       if(c.key==='Timestamp' && v) v = formatISTDateTime(v);
       if(c.key==='BillCopyURL' && v){
-        excelRow.getCell(i+1).value = { text:'View photo', hyperlink: photoViewUrl(v) };
+        excelRow.getCell(i+1).value = { text:'View photo', hyperlink: photoExcelLink(v, row.BillCopyDownloadURL) };
         excelRow.getCell(i+1).font = { color:{argb:'FF2A5FD9'}, underline:true };
       } else {
         excelRow.getCell(i+1).value = (v===undefined||v==='') ? null : v;
@@ -2696,6 +2718,166 @@ async function exportProExcel(rows, filenamePrefix, viewLabel){
 /* Bulk-downloads every bill photo currently on screen as one ZIP, built right in the browser
    straight from the public Supabase Storage links (no server round-trip, no Drive). Folder per DB,
    file name = DBCode_DBName_Verifier_CollectedBy_BillDate_uid — same as before. */
+/* ---------------- Bulk print of invoices ----------------
+   Uses the SAME list and order as "Download invoices (ZIP)" (rank order in Highest-bills mode), merges every bill copy
+   into ONE print-ready PDF and opens it for printing.
+   - FieldAudit PDFs (page 1 "Retail Outlet Audit Summary", page 2 "Outlet Photo", then the bill) print only the BILL page(s).
+   - Both sides: every bill starts on a fresh sheet (a blank page is added after a bill with an odd number of pages), so two
+     bills never share one sheet. One side: pages are printed back to back with no blanks.
+   The browser always shows its own print dialog (a web page cannot print silently) — pick the printer there. */
+const BP_A4 = [595.28, 841.89];
+async function bpToJpeg_(bytes, mime){
+  const bmp = await createImageBitmap(new Blob([bytes], { type:mime }));
+  const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height;
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(bmp, 0, 0);
+  const b = await new Promise(r=>c.toBlob(r, 'image/jpeg', 0.92));
+  return new Uint8Array(await b.arrayBuffer());
+}
+async function bpAddImage_(out, bytes, mime){
+  const img = mime === 'image/png' ? await out.embedPng(bytes) : (mime === 'image/jpeg' ? await out.embedJpg(bytes) : await out.embedJpg(await bpToJpeg_(bytes, mime)));
+  const land = img.width > img.height * 1.15, pw = land ? BP_A4[1] : BP_A4[0], ph = land ? BP_A4[0] : BP_A4[1], m = 22;
+  const s = Math.min((pw - m*2) / img.width, (ph - m*2) / img.height), w = img.width * s, h = img.height * s;
+  const pg = out.addPage([pw, ph]); pg.drawImage(img, { x:(pw-w)/2, y:(ph-h)/2, width:w, height:h });
+  return pg;
+}
+/* FieldAudit export? -> { keep: 0-based "Bill n of m" pages, info: who visited / when / which outlet } , else null */
+async function bpFieldAuditPages_(bytes, n){
+  const lib = await loadPdfJs_();
+  const doc = await lib.getDocument({ data: bytes.slice() }).promise;
+  try{
+    const txt = async i=>{ const pg = await doc.getPage(i+1), tc = await pg.getTextContent(); return tc.items.map(x=>x.str).join(' ').replace(/\s+/g,' ').trim(); };
+    const first = await txt(0);
+    if(!/FieldAudit/i.test(first) || !/Retail Outlet Audit Summary/i.test(first)) return null;
+    const keep = [];
+    for(let i=1;i<n;i++){ if(/\bBill \d+ of \d+\b/i.test(await txt(i))) keep.push(i); }
+    const g = re=>{ const m = first.match(re); return m ? m[1].trim() : ''; };
+    const dv = first.match(/Date of Visit:\s*(\d{4})-(\d{2})-(\d{2})/);
+    const info = { visitor: g(/Auditor:\s*(.+?)\s+Date of Visit:/), date: dv ? `${dv[3]}-${dv[2]}-${dv[1]}` : '', outlet: g(/Outlet Name:\s*(.+?)\s+Outlet Type:/), city: g(/City:\s*(.+?)\s+Distributor:/) };
+    return { keep: keep.length ? keep : [n-1], info };
+  } finally { try{ doc.destroy(); }catch(e){} }
+}
+/* Footer printed under the bill page of a FieldAudit invoice, so the printed sheet says what it is and what was found. */
+function bpFaFooterLines_(r, info){
+  const b = (typeof msFindBill_ === 'function' && msFindBill_(r.BillUID)) || msBills([r])[0];
+  const lines = b.lines && b.lines.length ? b.lines : [r];
+  const v = msBillVerdict(lines);
+  const L = [];
+  L.push(`FIELD AUDIT INVOICE — ${v.label.toUpperCase()}${v.amt>0 ? ' — ₹'+fmtMoney(v.amt) : ''}`);
+  L.push(`Distributor: ${b.dbName||'—'} (${b.dbCode||'—'})  —  Retailer: ${b.retailer||'—'}`);
+  L.push(`Audit date (entered): ${b.sub||'—'}    |    Bill Date: ${b.billDate||'—'}    |    Bill No: ${b.billNo||'—'}`);
+  L.push(`Verifier: ${b.verifier||'—'}    |    Auditor: ${b.auditor||'—'}`);
+  if(info && (info.visitor || info.date)) L.push(`FieldAudit visit: ${info.visitor||'—'}${info.date?' on '+info.date:''}${info.outlet?' — '+info.outlet:''}${info.city?', '+info.city:''}`);
+  const per = new Map();
+  lines.filter(x=>x.Status==='over' && Number(x.OverchargeAmt)>0).forEach(x=>{ const k = x.ProductName||x.ProductCode||'Product'; per.set(k, (per.get(k)||0) + Number(x.OverchargeAmt)); });
+  L.push(per.size ? '⚠ Overcharge — ' + [...per].map(([k,a])=>`${k}: +₹${fmtMoney(a)}`).join(';  ') : 'No overcharge on this bill');
+  return L;
+}
+async function bpBuild_(bills, opts, onProgress){
+  const L = await loadPdfLib_(); const out = await L.PDFDocument.create();
+  const stats = { bills:0, pages:0, skippedFa:0, blanks:0, footers:0, failed:[] };
+  const label = r=>`${r.DBName||r.DBCode||'Bill'} — Bill ${r.BillNo||String(r.BillUID||'').replace('bill_','')}`;
+  const got = new Array(bills.length); let next = 0, done = 0;
+  const worker = async ()=>{
+    while(next < bills.length){
+      const i = next++;
+      try{ got[i] = await bvFetch_(bills[i].BillCopyURL, bills[i].BillCopyDownloadURL); }catch(e){ got[i] = { err:String(e.message||e) }; }
+      onProgress('Fetching', ++done, bills.length);
+    }
+  };
+  await Promise.all([worker(), worker(), worker(), worker(), worker()]);
+  for(let i=0;i<bills.length;i++){
+    const r = bills[i], g = got[i];
+    if(!g || g.err){ stats.failed.push(label(r) + ' — ' + ((g&&g.err)||'file not available')); continue; }
+    let count = 0, size = BP_A4, skipped = 0;
+    const before = out.getPageCount();
+    try{
+      if(g.mime === 'application/pdf'){
+        const src = await L.PDFDocument.load(g.bytes, { ignoreEncryption:true }), n = src.getPageCount();
+        let idx = [...Array(n).keys()];
+        let fa = null;
+        if(n >= 2 && opts.faBillOnly){ fa = await bpFieldAuditPages_(g.bytes, n).catch(()=>null); if(fa){ skipped = n - fa.keep.length; idx = fa.keep; } }
+        let from = src, use = idx;
+        if(fa){                       // print only the bill page(s), with an information footer under them
+          try{
+            const only = await L.PDFDocument.create(); (await only.copyPages(src, idx)).forEach(p=>only.addPage(p));
+            const b64 = await stampBillPdfFooter(await only.save(), bpFaFooterLines_(r, fa.info));
+            from = await L.PDFDocument.load(Uint8Array.from(atob(b64), c=>c.charCodeAt(0))); use = [...Array(from.getPageCount()).keys()]; stats.footers++;
+          }catch(e){ from = src; use = idx; }
+        }
+        const pages = await out.copyPages(from, use);
+        pages.forEach(p=>{ out.addPage(p); size = [p.getWidth(), p.getHeight()]; count++; });
+      } else if(/^image\//.test(g.mime)){
+        const pg = await bpAddImage_(out, g.bytes, g.mime); size = [pg.getWidth(), pg.getHeight()]; count = 1;
+      } else { throw new Error('This file type cannot be printed'); }
+    }catch(e){
+      while(out.getPageCount() > before) out.removePage(out.getPageCount() - 1);
+      stats.failed.push(label(r) + ' — ' + String(e.message||e)); continue;
+    }
+    stats.skippedFa += skipped;
+    if(opts.duplex && count % 2 === 1){ out.addPage(size); stats.blanks++; }
+    stats.bills++; stats.pages += count;
+    onProgress('Preparing', i+1, bills.length);
+  }
+  if(!stats.bills) return { stats, blob:null };
+  const ctx = out.context;
+  out.catalog.set(L.PDFName.of('ViewerPreferences'), ctx.obj({ Duplex: opts.duplex ? 'DuplexFlipLongEdge' : 'Simplex' }));
+  out.catalog.set(L.PDFName.of('OpenAction'), ctx.register(ctx.obj({ Type:'Action', S:'JavaScript', JS: L.PDFString.of('this.print({bUI:true,bSilent:false,bShrinkToFit:true});') })));
+  out.setTitle('Invoices for printing'); out.setCreator('Rate Audit');
+  stats.sheets = opts.duplex ? Math.ceil(out.getPageCount() / 2) : out.getPageCount();
+  stats.totalPages = out.getPageCount();
+  const bytes = await out.save();
+  return { stats, blob: new Blob([bytes], { type:'application/pdf' }) };
+}
+async function printBillsBulk(prepared, btn, label){
+  const seen = {}, bills = [];
+  (prepared||[]).forEach(r=>{ if(r.BillCopyURL && !seen[r.BillUID]){ seen[r.BillUID] = 1; bills.push(r); } });
+  if(!bills.length){ toast('No invoices with an attached copy to print', 'err'); return; }
+  const duplex = ($('#subPrintSides')||{}).value !== 'single', faBillOnly = ($('#subPrintFa')||{}).value !== 'all';
+  window.__bpSides = duplex ? 'duplex' : 'single'; window.__bpFa = faBillOnly ? 'bill' : 'all';
+  const orig = btn.innerHTML; btn.disabled = true;
+  try{
+    const res = await bpBuild_(bills, { duplex, faBillOnly }, (what, d, n)=>{ btn.innerHTML = `<span class="loader"></span> ${what} ${d}/${n}…`; });
+    if(!res.blob){ toast('None of these invoice files could be read for printing', 'err'); return; }
+    if(window.__bpUrl) try{ URL.revokeObjectURL(window.__bpUrl); }catch(e){}
+    const url = window.__bpUrl = URL.createObjectURL(res.blob), st = res.stats;
+    const fname = `Print_${String(label||'invoices').replace(/[^A-Za-z0-9]+/g,'_')}_${istDateDMY()}.pdf`;
+    const ov = document.createElement('div'); ov.className = 'bp-ov';
+    ov.innerHTML = `<div class="bp-card" role="dialog" aria-modal="true" aria-label="Print invoices">
+      <h3>Invoices are ready to print</h3>
+      <div class="bp-grid">
+        <div><b>${fmtInt(st.bills)}</b><span>bills</span></div>
+        <div><b>${fmtInt(st.sheets)}</b><span>${duplex?'sheets (both sides)':'sheets (one side)'}</span></div>
+        <div><b>${fmtInt(st.totalPages)}</b><span>pages in total</span></div>
+      </div>
+      <ul class="bp-notes">
+        <li>Order is the same as the invoice ZIP${window.__subTopMode?' (rank order)':''}.</li>
+        ${st.skippedFa ? `<li>${fmtInt(st.skippedFa)} FieldAudit summary / outlet photo page(s) were left out — only the bill page prints${st.footers?`, with a footer showing the distributor, verifier, auditor, audit date and the overcharge per product (${fmtInt(st.footers)} bill${st.footers===1?'':'s'})`:''}.</li>` : ''}
+        ${duplex ? `<li>Every bill starts on a new sheet${st.blanks?` (${fmtInt(st.blanks)} blank back side${st.blanks===1?'':'s'} added so bills never share a sheet)`:''}.</li>` : ''}
+        <li>In the print dialog choose your printer${duplex?' and <b>Print on both sides</b> (two-sided, flip on long edge)':''}.</li>
+      </ul>
+      ${st.failed.length ? `<div class="bp-fail"><b>${fmtInt(st.failed.length)} bill(s) could not be added:</b><br>${st.failed.slice(0,6).map(esc).join('<br>')}${st.failed.length>6?`<br>… and ${st.failed.length-6} more`:''}</div>` : ''}
+      <div class="bp-act"><button class="btn" id="bpClose">Close</button><button class="btn" id="bpDl">⬇ Download PDF</button><button class="btn accent" id="bpOpen">🖨 Open &amp; print</button></div></div>`;
+    document.body.appendChild(ov);
+    ov.querySelector('#bpClose').onclick = ()=>ov.remove();
+    ov.addEventListener('mousedown', e=>{ if(e.target === ov) ov.remove(); });
+    ov.querySelector('#bpDl').onclick = ()=>{ const a = document.createElement('a'); a.href = url; a.download = fname; document.body.appendChild(a); a.click(); a.remove(); };
+    ov.querySelector('#bpOpen').onclick = ()=>{ const w = window.open(url, '_blank'); if(!w) toast('The browser blocked the new tab — allow pop-ups for this site, or use Download PDF', 'err'); };
+    toast(`${fmtInt(st.bills)} invoice${st.bills===1?'':'s'} prepared for printing${st.failed.length?` — ${st.failed.length} could not be added`:''}`, st.failed.length ? 'err' : 'ok');
+  }catch(e){
+    toast('Could not prepare the print file — ' + (e.message || 'try again'), 'err');
+  } finally { btn.disabled = false; btn.innerHTML = orig; }
+}
+function wirePrintBtn_(prepared){
+  const pb = $('#subPrintBills'); if(!pb) return;
+  const sd = $('#subPrintSides'), fa = $('#subPrintFa');
+  if(sd && !sd.__w){ sd.__w = true; sd.value = window.__bpSides || 'duplex'; }
+  if(fa && !fa.__w){ fa.__w = true; fa.value = window.__bpFa || 'bill'; }
+  pb.disabled = !prepared.length;
+  pb.innerHTML = `🖨 Print invoices (${fmtInt(prepared.length)})`;
+  pb.title = 'Prints the same invoices, in the same order, as the ZIP. FieldAudit PDFs print only their bill page.';
+  pb.onclick = ()=>printBillsBulk(prepared, pb, 'invoices');
+}
+
 function updatePhotoButton(){
   const btn = $('#subExportPhotos'), typeSel = $('#subPhotoType'), folderSel = $('#subPhotoFolder'); if(!btn || !typeSel || !folderSel) return;
   if(window.__subTopMode) return updatePhotoButtonTop_(btn, typeSel, folderSel);
@@ -2742,6 +2924,7 @@ function updatePhotoButton(){
   btn.onclick = ()=>exportBillPhotosZip(prepared, btn, {prepared:true, byAuditor:true,
     zipName: `Invoices_${cl(typeLbl)}_${cl(who)}_${cl(range)}.zip`,
     summary: `${typeLbl}, ${who}, ${range}${noPhoto?` — ${noPhoto} invoice(s) had no copy attached`:''}`});
+  wirePrintBtn_(prepared);
 }
 // Top Offender mode: only the one worst bill of each distributor, numbered in rank order.
 function updatePhotoButtonTop_(btn, typeSel, folderSel){
@@ -2763,6 +2946,7 @@ function updatePhotoButtonTop_(btn, typeSel, folderSel){
   btn.onclick = ()=>exportBillPhotosZip(prepared, btn, {prepared:true, byAuditor:true,
     zipName: `Highest_${LBL}_Invoices_${cl(range)}.zip`,
     summary: `highest ${LBL.toLowerCase()} bill(s) of each distributor, ${range}${noPhoto?` — ${noPhoto} had no copy attached`:''}`});
+  wirePrintBtn_(prepared);
 }
 function isoToDMYSafe(iso){ const m=String(iso||'').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m? `${m[3]}-${m[2]}-${m[1]}` : ''; }
 async function exportBillPhotosZip(rows, btn, opts){
